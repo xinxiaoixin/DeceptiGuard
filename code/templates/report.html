@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>反诈分析报告 - AI反诈卫士</title>
+    <meta name="description" content="反诈分析报告综合预览页面，整合YOLOv8检测证据、AI人脸置信度、诈骗链路拆解及国家反诈中心类似案例">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* ========================= 设计系统 ========================= */
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-secondary: #111827;
+            --bg-card: #1a2035;
+            --bg-card-hover: #1f2847;
+            --bg-input: #0d1322;
+
+            --accent-cyan: #00e5ff;
+            --accent-blue: #2979ff;
+            --accent-green: #00e676;
+            --accent-red: #ff5252;
+            --accent-orange: #ffab40;
+            --accent-purple: #b388ff;
+
+            --text-primary: #e8eaf6;
+            --text-secondary: #90a4ae;
+            --text-muted: #546e7a;
+
+            --border-color: rgba(255,255,255,0.08);
+            --border-glow: rgba(0,229,255,0.3);
+
+            --gradient-hero: linear-gradient(135deg, #0a0e1a 0%, #0d1b3e 50%, #0a2540 100%);
+            --gradient-card: linear-gradient(145deg, #1a2035 0%, #151c2f 100%);
+            --gradient-accent: linear-gradient(135deg, #00e5ff, #2979ff);
+            --gradient-danger: linear-gradient(135deg, #ff5252, #ff1744);
+            --gradient-safe: linear-gradient(135deg, #00e676, #00c853);
+            --gradient-warn: linear-gradient(135deg, #ffab40, #ff9100);
+
+            --shadow-card: 0 8px 32px rgba(0,0,0,0.4);
+            --shadow-glow: 0 0 30px rgba(0,229,255,0.15);
+            --shadow-button: 0 4px 15px rgba(0,229,255,0.3);
+
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-xl: 20px;
+
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* ========================= 导航栏 ========================= */
+        .navbar {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+            padding: 0 40px; height: 70px;
+            display: flex; align-items: center; justify-content: space-between;
+            background: rgba(10, 14, 26, 0.85);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border-color);
+            transition: var(--transition);
+        }
+        .navbar.scrolled { background: rgba(10, 14, 26, 0.95); box-shadow: 0 4px 30px rgba(0,0,0,0.3); }
+        .nav-logo { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+        .nav-logo-icon {
+            width: 40px; height: 40px; background: var(--gradient-accent);
+            border-radius: 10px; display: flex; align-items: center; justify-content: center;
+            font-size: 20px; font-weight: 900; color: var(--bg-primary);
+        }
+        .nav-logo-text { font-size: 20px; font-weight: 700; color: var(--text-primary); }
+        .nav-logo-text span { color: var(--accent-cyan); }
+        .nav-links { display: flex; gap: 8px; list-style: none; }
+        .nav-links a {
+            color: var(--text-secondary); text-decoration: none; padding: 8px 18px;
+            border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; transition: var(--transition);
+        }
+        .nav-links a:hover, .nav-links a.active { color: var(--accent-cyan); background: rgba(0,229,255,0.08); }
+
+        /* ========================= 主内容 ========================= */
+        .main-content {
+            margin-top: 70px;
+            padding: 60px 40px;
+            max-width: 1400px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        /* ========================= 报告标题 ========================= */
+        .report-header {
+            text-align: center;
+            margin-bottom: 60px;
+        }
+        .report-title {
+            font-size: 32px; font-weight: 800;
+            margin-bottom: 16px;
+            background: var(--gradient-accent);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .report-subtitle {
+            font-size: 16px; color: var(--text-secondary);
+            margin-bottom: 30px;
+        }
+        .report-meta {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        /* ========================= 报告内容 ========================= */
+        .report-content {
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 40px;
+            margin-bottom: 60px;
+        }
+
+        /* ========================= 左侧内容 ========================= */
+        .report-main {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+
+        /* 风险评估卡片 */
+        .risk-assessment {
+            background: var(--gradient-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            padding: 30px;
+            box-shadow: var(--shadow-card);
+        }
+        .risk-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+        .risk-title {
+            font-size: 18px; font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .risk-score {
+            font-size: 24px; font-weight: 900;
+            color: var(--accent-red);
+        }
+        .risk-bar {
+            width: 100%;
+            height: 12px;
+            background: rgba(255,255,255,0.06);
+            border-radius: 6px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+        .risk-bar-fill {
+            height: 100%;
+            background: var(--gradient-danger);
+            border-radius: 6px;
+            width: 75%;
+            transition: width 1s ease;
+        }
+        .risk-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 24px;
+        }
+        .risk-detail-item {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .risk-detail-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .risk-detail-value {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        /* 检测证据卡片 */
+        .detection-evidence {
+            background: var(--gradient-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            padding: 30px;
+            box-shadow: var(--shadow-card);
+        }
+        .evidence-section {
+            margin-bottom: 30px;
+        }
+        .evidence-section:last-child {
+            margin-bottom: 0;
+        }
+        .evidence-title {
+            font-size: 16px; font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .evidence-content {
+            background: var(--bg-input);
+            border-radius: var(--radius-md);
+            padding: 20px;
+            border-left: 3px solid var(--accent-cyan);
+        }
+        .evidence-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .evidence-item:last-child {
+            margin-bottom: 0;
+        }
+        .evidence-icon {
+            font-size: 16px;
+            margin-top: 2px;
+            flex-shrink: 0;
+        }
+        .evidence-text {
+            font-size: 14px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        /* 诈骗链路拆解 */
+        .fraud-chain {
+            background: var(--gradient-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            padding: 30px;
+            box-shadow: var(--shadow-card);
+        }
+        .chain-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .chain-step {
+            display: flex;
+            gap: 16px;
+        }
+        .step-number {
+            width: 32px; height: 32px;
+            border-radius: 50%;
+            background: var(--gradient-accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--bg-primary);
+            flex-shrink: 0;
+        }
+        .step-content {
+            flex: 1;
+        }
+        .step-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+        }
+        .step-description {
+            font-size: 13px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        /* 类似案例 */
+        .similar-cases {
+            background: var(--gradient-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            padding: 30px;
+            box-shadow: var(--shadow-card);
+        }
+        .cases-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .case-item {
+            background: var(--bg-input);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            border-left: 3px solid var(--accent-orange);
+        }
+        .case-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+        .case-meta {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 8px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+        .case-summary {
+            font-size: 13px;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        /* ========================= 右侧边栏 ========================= */
+        .report-sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+
+        /* 证据选择 */
+        .evidence-selection {
+            background: var(--gradient-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            padding: 24px;
+            box-shadow: var(--shadow-card);
+        }
+        .selection-title {
+            font-size: 16px; font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .selection-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .selection-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .selection-checkbox {
+            width: 16px; height: 16px;
+            border: 2px solid var(--border-color);
+            border-radius: 4px;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .selection-checkbox.checked {
+            background: var(--accent-cyan);
+            border-color: var(--accent-cyan);
+        }
+        .selection-checkbox.checked::after {
+            content: "✓";
+            font-size: 12px;
+            font-weight: bold;
+            color: var(--bg-primary);
+        }
+        .selection-label {
+            font-size: 13px;
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+
+        /* 操作按钮 */
+        .action-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 14px 24px;
+            border-radius: var(--radius-md);
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            border: none;
+            transition: var(--transition);
+            width: 100%;
+        }
+        .btn-primary {
+            background: var(--gradient-accent);
+            color: var(--bg-primary);
+            box-shadow: var(--shadow-button);
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,229,255,0.4);
+        }
+        .btn-secondary {
+            background: rgba(255,255,255,0.05);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.1);
+            border-color: var(--accent-cyan);
+        }
+
+        /* 任务进度 */
+        .task-progress {
+            background: var(--gradient-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            padding: 24px;
+            box-shadow: var(--shadow-card);
+        }
+        .progress-title {
+            font-size: 16px; font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(255,255,255,0.06);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 12px;
+        }
+        .progress-bar-fill {
+            height: 100%;
+            background: var(--gradient-accent);
+            border-radius: 4px;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        .progress-text {
+            font-size: 12px;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        /* 历史报告 */
+        .history-reports {
+            background: var(--gradient-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            padding: 24px;
+            box-shadow: var(--shadow-card);
+        }
+        .history-title {
+            font-size: 16px; font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .history-item {
+            background: var(--bg-input);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            transition: var(--transition);
+        }
+        .history-item:hover {
+            background: rgba(0,229,255,0.05);
+        }
+        .history-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .history-item-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        .history-item-date {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+        .history-item-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        .history-action {
+            font-size: 11px;
+            padding: 4px 12px;
+            border-radius: var(--radius-sm);
+            background: rgba(0,229,255,0.1);
+            color: var(--accent-cyan);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .history-action:hover {
+            background: rgba(0,229,255,0.2);
+        }
+
+        /* ========================= 页脚 ========================= */
+        .footer {
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border-color);
+            padding: 40px;
+            text-align: center;
+            margin-top: 60px;
+        }
+        .footer-text {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        .footer-text a {
+            color: var(--accent-cyan);
+            text-decoration: none;
+        }
+
+        /* ========================= 响应式 ========================= */
+        @media (max-width: 1024px) {
+            .report-content {
+                grid-template-columns: 1fr;
+            }
+            .report-sidebar {
+                order: -1;
+            }
+        }
+        @media (max-width: 768px) {
+            .main-content {
+                padding: 40px 20px;
+            }
+            .report-title {
+                font-size: 24px;
+            }
+            .report-meta {
+                flex-direction: column;
+                gap: 10px;
+                align-items: center;
+            }
+            .risk-details {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ========================= 动画 ========================= */
+        .fade-in {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.6s ease, transform 0.6s ease;
+        }
+        .fade-in.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.05);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0,229,255,0.3);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0,229,255,0.5);
+        }
+    </style>
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar" id="navbar">
+        <a href="/" class="nav-logo">
+            <div class="nav-logo-icon">盾</div>
+            <div class="nav-logo-text">AI反诈<span>卫士</span></div>
+        </a>
+        <ul class="nav-links">
+            <li><a href="/" class="active">首页</a></li>
+            <li><a href="/report">报告预览</a></li>
+            <li><a href="/#detect">智能检测</a></li>
+            <li><a href="/#analysis">数据分析</a></li>
+            <li><a href="/#cases">案例警示</a></li>
+        </ul>
+    </nav>
+
+    <!-- 主内容 -->
+    <div class="main-content">
+        <!-- 报告标题 -->
+        <div class="report-header fade-in">
+            <h1 class="report-title">反诈分析报告</h1>
+            <p class="report-subtitle">整合YOLOv8检测证据、AI人脸置信度、诈骗链路拆解及国家反诈中心类似案例</p>
+            <div class="report-meta">
+                <div class="meta-item">
+                    <span>📅</span>
+                    <span>生成时间：{{ datetime.now().strftime('%Y-%m-%d %H:%M:%S') }}</span>
+                </div>
+                <div class="meta-item">
+                    <span>🔍</span>
+                    <span>检测类型：{% if detection_results %}{{ detection_results[0].type }}{% else %}未检测{% endif %}</span>
+                </div>
+                <div class="meta-item">
+                    <span>📊</span>
+                    <span>报告编号：AR-{{ datetime.now().strftime('%Y%m%d-%H%M%S') }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 检测结果提示 -->
+        <div class="upload-section fade-in" style="background: var(--gradient-card); border: 1px solid var(--border-color); border-radius: var(--radius-xl); padding: 30px; box-shadow: var(--shadow-card); margin-bottom: 40px;">
+            <h3 class="evidence-title">
+                <span>📁</span>
+                检测结果
+            </h3>
+            {% if detection_results %}
+                <p style="color: var(--text-secondary); margin-top: 10px;">报告基于智能检测的实际检测结果生成，包含完整的风险评估和处理建议。</p>
+            {% else %}
+                <p style="color: var(--text-secondary); margin-top: 10px;">未检测到结果，请先在智能检测页面进行检测，然后点击"查看报告预览"按钮查看报告。</p>
+                <a href="/" class="btn btn-primary" style="margin-top: 20px; display: inline-block;">
+                    去智能检测页面
+                </a>
+            {% endif %}
+        </div>
+
+        <!-- 报告内容 -->
+        <div class="report-content">
+            <!-- 左侧内容 -->
+            <div class="report-main">
+                <!-- 风险评估 -->
+                <div class="risk-assessment fade-in">
+                    <div class="risk-header">
+                        <h2 class="risk-title">
+                            <span>⚠️</span>
+                            风险评估
+                        </h2>
+                        <div class="risk-score">{% if detection_results %}{% set conf = detection_results[0].visual_conf|replace('%', '')|float %}{% if detection_results[0].final_risk == '高风险' %}{{ (conf * 0.9 + 5)|round|int }}{% elif detection_results[0].final_risk == '中风险' %}{{ (conf * 0.6 + 20)|round|int }}{% else %}{{ (conf * 0.2)|round|int }}{% endif %}/100{% else %}0/100{% endif %}</div>
+                    </div>
+                    <div class="risk-bar">
+                        <div class="risk-bar-fill" style="width: {% if detection_results %}{% set conf = detection_results[0].visual_conf|replace('%', '')|float %}{% if detection_results[0].final_risk == '高风险' %}{{ (conf * 0.85)|round|int }}{% elif detection_results[0].final_risk == '中风险' %}{{ (conf * 0.55)|round|int }}{% else %}{{ (conf * 0.25)|round|int }}{% endif %}{% else %}0{% endif %}%;"></div>
+                    </div>
+                    <div class="risk-details">
+                        <div class="risk-detail-item">
+                            <div class="risk-detail-label">风险等级</div>
+                            <div class="risk-detail-value">{% if detection_results %}{{ detection_results[0].final_risk }}{% else %}未知{% endif %}</div>
+                        </div>
+                        <div class="risk-detail-item">
+                            <div class="risk-detail-label">置信度</div>
+                            <div class="risk-detail-value">{% if detection_results %}{{ detection_results[0].visual_conf }}{% else %}0.00%{% endif %}</div>
+                        </div>
+                        <div class="risk-detail-item">
+                            <div class="risk-detail-label">诈骗类型</div>
+                            <div class="risk-detail-value">{% if detection_results %}{{ detection_results[0].final_conclusion }}{% else %}未检测{% endif %}</div>
+                        </div>
+                        <div class="risk-detail-item">
+                            <div class="risk-detail-label">建议操作</div>
+                            <div class="risk-detail-value">{% if detection_results %}{% if detection_results[0].final_risk == '高风险' %}立即报警{% elif detection_results[0].final_risk == '中风险' %}谨慎处理{% else %}安全{% endif %}{% else %}未检测{% endif %}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 检测证据 -->
+                <div class="detection-evidence fade-in">
+                    {% if detection_results %}
+                        {% for detection in detection_results %}
+                            <div class="evidence-section">
+                                <h3 class="evidence-title">
+                                    <span>🧠</span>
+                                    {{ detection.type }}证据
+                                </h3>
+                                <div class="evidence-content">
+                                    <div class="evidence-item">
+                                        <span class="evidence-icon">📸</span>
+                                        <span class="evidence-text">
+                                            <strong>检测结果：</strong>{{ detection.visual_result }}
+                                            <br>
+                                            <strong>置信度：</strong>{{ detection.visual_conf }}
+                                            <br>
+                                            <strong>检测时间：</strong>{{ datetime.now().strftime('%Y-%m-%d %H:%M:%S') }}
+                                        </span>
+                                    </div>
+                                    <div class="evidence-item">
+                                        <span class="evidence-icon">🔍</span>
+                                        <span class="evidence-text">
+                                            <strong>最终风险：</strong>{{ detection.final_risk }}
+                                            <br>
+                                            <strong>最终结论：</strong>{{ detection.final_conclusion }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="evidence-section">
+                                <h3 class="evidence-title">
+                                    <span>🔬</span>
+                                    处理建议
+                                </h3>
+                                <div class="evidence-content">
+                                    <div class="evidence-item">
+                                        <span class="evidence-icon">💡</span>
+                                        <span class="evidence-text">{{ detection.suggestion }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="evidence-section">
+                            <h3 class="evidence-title">
+                                <span>🧠</span>
+                                YOLOv8检测证据
+                            </h3>
+                            <div class="evidence-content">
+                                <div class="evidence-item">
+                                    <span class="evidence-icon">📸</span>
+                                    <span class="evidence-text">未检测，请先上传图片进行检测</span>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- 诈骗链路拆解 -->
+                <div class="fraud-chain fade-in">
+                    <h3 class="evidence-title">
+                        <span>🔗</span>
+                        诈骗链路拆解
+                    </h3>
+                    <div class="chain-steps">
+                        {% if detection_results %}
+                            {% if detection_results[0].type == 'AI换脸检测' %}
+                                <div class="chain-step">
+                                    <div class="step-number">1</div>
+                                    <div class="step-content">
+                                        <div class="step-title">获取目标信息</div>
+                                        <div class="step-description">
+                                            犯罪分子通过社交平台收集受害人及其亲友的照片和视频素材，建立目标数据库。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chain-step">
+                                    <div class="step-number">2</div>
+                                    <div class="step-content">
+                                        <div class="step-title">AI换脸制作</div>
+                                        <div class="step-description">
+                                            使用DeepFake技术对收集的素材进行处理，生成逼真的换脸视频，模拟受害人亲友的面部特征。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chain-step">
+                                    <div class="step-number">3</div>
+                                    <div class="step-content">
+                                        <div class="step-title">建立信任关系</div>
+                                        <div class="step-description">
+                                            通过视频通话与受害人建立信任，利用亲友身份降低受害人的警惕性。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chain-step">
+                                    <div class="step-number">4</div>
+                                    <div class="step-content">
+                                        <div class="step-title">实施诈骗</div>
+                                        <div class="step-description">
+                                            以紧急情况为由（如车祸、医疗费用、投资急需）向受害人索要钱财，诱导受害人转账。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chain-step">
+                                    <div class="step-number">5</div>
+                                    <div class="step-content">
+                                        <div class="step-title">销声匿迹</div>
+                                        <div class="step-description">
+                                            得手后立即切断联系，更换联系方式和账户，逃避警方追踪。
+                                        </div>
+                                    </div>
+                                </div>
+                            {% elif detection_results[0].type == '诈骗二维码检测' %}
+                                <div class="chain-step">
+                                    <div class="step-number">1</div>
+                                    <div class="step-content">
+                                        <div class="step-title">制作恶意二维码</div>
+                                        <div class="step-description">
+                                            犯罪分子生成包含钓鱼网站、诈骗链接或恶意程序的二维码，伪装成正常的支付、优惠或活动二维码。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chain-step">
+                                    <div class="step-number">2</div>
+                                    <div class="step-content">
+                                        <div class="step-title">诱导扫描</div>
+                                        <div class="step-description">
+                                            通过社交平台、短信、线下传单等方式，诱导受害人扫描二维码，声称可以获得优惠、奖品或进行支付。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chain-step">
+                                    <div class="step-number">3</div>
+                                    <div class="step-content">
+                                        <div class="step-title">跳转钓鱼网站</div>
+                                        <div class="step-description">
+                                            受害人扫描二维码后，被引导至钓鱼网站，该网站模仿正规网站的界面，诱导受害人输入个人信息、银行卡号或验证码。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chain-step">
+                                    <div class="step-number">4</div>
+                                    <div class="step-content">
+                                        <div class="step-title">信息窃取或诈骗</div>
+                                        <div class="step-description">
+                                            犯罪分子通过钓鱼网站获取受害人的个人信息、银行卡号和验证码，进而盗刷银行卡或进行其他诈骗活动。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chain-step">
+                                    <div class="step-number">5</div>
+                                    <div class="step-content">
+                                        <div class="step-title">销声匿迹</div>
+                                        <div class="step-description">
+                                            得手后立即关闭钓鱼网站，更换收款账户，逃避警方追踪。
+                                        </div>
+                                    </div>
+                                </div>
+                            {% elif detection_results[0].type == '钓鱼网站检测' %}
+                                <div class="chain-step">
+                                    <div class="step-number">1</div>
+                                    <div class="step-content">
+                                        <div class="step-title">制作钓鱼网站</div>
+                                        <div class="step-description">
+                                            犯罪分子模仿正规网站的界面和功能，制作钓鱼网站，通常使用与正规网站相似的域名或页面设计。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chain-step">
+                                    <div class="step-number">2</div>
+                                    <div class="step-content">
+                                        <div class="step-title">传播钓鱼链接</div>
+                                        <div class="step-description">
+                                            通过短信、邮件、社交平台等方式，向受害人发送钓鱼链接，声称有重要信息、优惠活动或紧急通知。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chain-step">
+                                    <div class="step-number">3</div>
+                                    <div class="step-content">
+                                        <div class="step-title">诱导访问</div>
+                                        <div class="step-description">
+                                            受害人点击链接后，被引导至钓鱼网站，网站通常会营造紧急氛围，诱导受害人立即行动。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chain-step">
+                                    <div class="step-number">4</div>
+                                    <div class="step-content">
+                                        <div class="step-title">信息窃取</div>
+                                        <div class="step-description">
+                                            钓鱼网站诱导受害人输入个人信息、银行卡号、密码和验证码等敏感信息，犯罪分子通过后台获取这些信息。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chain-step">
+                                    <div class="step-number">5</div>
+                                    <div class="step-content">
+                                        <div class="step-title">实施犯罪</div>
+                                        <div class="step-description">
+                                            犯罪分子利用获取的信息进行银行卡盗刷、网络诈骗、身份冒用等违法犯罪活动。
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% else %}
+                            <div class="chain-step">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <div class="step-title">请先上传图片进行检测</div>
+                                    <div class="step-description">
+                                        检测完成后，系统将自动生成相应的诈骗链路拆解。
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- 类似案例 -->
+                <div class="similar-cases fade-in">
+                    <h3 class="evidence-title">
+                        <span>📚</span>
+                        国家反诈中心类似案例
+                    </h3>
+                    <div class="cases-list">
+                        {% if detection_results %}
+                            {% if detection_results[0].type == 'AI换脸检测' %}
+                                <div class="case-item">
+                                    <div class="case-title">AI换脸冒充好友诈骗案</div>
+                                    <div class="case-meta">
+                                        <span>📍 福建厦门</span>
+                                        <span>📅 2025-11</span>
+                                        <span>💰 86万元</span>
+                                    </div>
+                                    <div class="case-summary">
+                                        市民张先生接到'好友'视频电话，对方称在外地投标需要保证金，要求紧急转账。张先生看到视频中确实是好友本人，便转账86万元。后发现是AI换脸诈骗。
+                                    </div>
+                                </div>
+                                <div class="case-item">
+                                    <div class="case-title">AI换脸冒充家人诈骗案</div>
+                                    <div class="case-meta">
+                                        <span>📍 江西南昌</span>
+                                        <span>📅 2025-09</span>
+                                        <span>💰 50万元</span>
+                                    </div>
+                                    <div class="case-summary">
+                                        市民杨某接到'儿子'视频电话，对方称在外地与人打架需要赔偿，通过AI换脸技术模拟儿子面容，杨某情急之下转账50万元。
+                                    </div>
+                                </div>
+                                <div class="case-item">
+                                    <div class="case-title">AI换脸冒充老板诈骗案</div>
+                                    <div class="case-meta">
+                                        <span>📍 浙江杭州</span>
+                                        <span>📅 2025-09</span>
+                                        <span>💰 200万元</span>
+                                    </div>
+                                    <div class="case-summary">
+                                        某公司财务人员接到'老板'视频电话，要求紧急转账200万元用于项目款，通过AI换脸技术模拟老板，财务人员未核实便转账。
+                                    </div>
+                                </div>
+                            {% elif detection_results[0].type == '诈骗二维码检测' %}
+                                <div class="case-item">
+                                    <div class="case-title">二维码钓鱼网站诈骗案</div>
+                                    <div class="case-meta">
+                                        <span>📍 广东广州</span>
+                                        <span>📅 2025-10</span>
+                                        <span>💰 35万元</span>
+                                    </div>
+                                    <div class="case-summary">
+                                        市民李某扫描了街头传单上的二维码，声称可以领取优惠券，结果被引导至钓鱼网站，输入银行卡信息后被盗刷35万元。
+                                    </div>
+                                </div>
+                                <div class="case-item">
+                                    <div class="case-title">二维码支付诈骗案</div>
+                                    <div class="case-meta">
+                                        <span>📍 上海</span>
+                                        <span>📅 2025-08</span>
+                                        <span>💰 20万元</span>
+                                    </div>
+                                    <div class="case-summary">
+                                        市民王某在网上购物时，被卖家诱导扫描二维码进行支付，结果扫描后被要求输入银行卡信息，最终被盗刷20万元。
+                                    </div>
+                                </div>
+                                <div class="case-item">
+                                    <div class="case-title">二维码中奖诈骗案</div>
+                                    <div class="case-meta">
+                                        <span>📍 北京</span>
+                                        <span>📅 2025-06</span>
+                                        <span>💰 15万元</span>
+                                    </div>
+                                    <div class="case-summary">
+                                        市民张某收到短信，称其中奖，需要扫描二维码领取奖品，扫描后被引导至钓鱼网站，输入个人信息后被盗刷15万元。
+                                    </div>
+                                </div>
+                            {% elif detection_results[0].type == '钓鱼网站检测' %}
+                                <div class="case-item">
+                                    <div class="case-title">仿冒银行网站诈骗案</div>
+                                    <div class="case-meta">
+                                        <span>📍 江苏南京</span>
+                                        <span>📅 2025-11</span>
+                                        <span>💰 45万元</span>
+                                    </div>
+                                    <div class="case-summary">
+                                        市民陈某收到短信，称其银行卡需要升级，点击链接后被引导至仿冒银行网站，输入银行卡信息和验证码后被盗刷45万元。
+                                    </div>
+                                </div>
+                                <div class="case-item">
+                                    <div class="case-title">仿冒电商网站诈骗案</div>
+                                    <div class="case-meta">
+                                        <span>📍 浙江杭州</span>
+                                        <span>📅 2025-09</span>
+                                        <span>💰 18万元</span>
+                                    </div>
+                                    <div class="case-summary">
+                                        市民赵某在网上搜索商品时，点击了搜索结果中的链接，进入仿冒电商网站，购买商品后支付了18万元，结果未收到商品。
+                                    </div>
+                                </div>
+                                <div class="case-item">
+                                    <div class="case-title">仿冒社保网站诈骗案</div>
+                                    <div class="case-meta">
+                                        <span>📍 四川成都</span>
+                                        <span>📅 2025-07</span>
+                                        <span>💰 12万元</span>
+                                    </div>
+                                    <div class="case-summary">
+                                        市民孙某收到短信，称其社保账户异常，需要登录网站核实，点击链接后被引导至仿冒社保网站，输入个人信息后被盗刷12万元。
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% else %}
+                            <div class="case-item">
+                                <div class="case-title">请先上传图片进行检测</div>
+                                <div class="case-meta">
+                                    <span>📍 未检测</span>
+                                    <span>📅 未检测</span>
+                                    <span>💰 未检测</span>
+                                </div>
+                                <div class="case-summary">
+                                    检测完成后，系统将自动生成相应的类似案例分析。
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧边栏 -->
+            <div class="report-sidebar">
+                <!-- 证据选择 -->
+                <div class="evidence-selection fade-in">
+                    <h3 class="selection-title">
+                        <span>📋</span>
+                        证据选择
+                    </h3>
+                    <div class="selection-list">
+                        <div class="selection-item">
+                            <div class="selection-checkbox checked" onclick="toggleCheckbox(this)"></div>
+                            <span class="selection-label">YOLOv8检测结果</span>
+                        </div>
+                        <div class="selection-item">
+                            <div class="selection-checkbox checked" onclick="toggleCheckbox(this)"></div>
+                            <span class="selection-label">AI人脸置信度分析</span>
+                        </div>
+                        <div class="selection-item">
+                            <div class="selection-checkbox checked" onclick="toggleCheckbox(this)"></div>
+                            <span class="selection-label">诈骗链路拆解</span>
+                        </div>
+                        <div class="selection-item">
+                            <div class="selection-checkbox checked" onclick="toggleCheckbox(this)"></div>
+                            <span class="selection-label">类似案例分析</span>
+                        </div>
+                        <div class="selection-item">
+                            <div class="selection-checkbox" onclick="toggleCheckbox(this)"></div>
+                            <span class="selection-label">处理建议</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 操作按钮 -->
+                <div class="action-buttons fade-in">
+                    <button class="btn btn-primary" onclick="generatePDF()">
+                        <span>📄</span>
+                        生成PDF报告
+                    </button>
+                    <button class="btn btn-secondary" onclick="shareToAuthority()">
+                        <span>🚨</span>
+                        分享至执法部门
+                    </button>
+                    <button class="btn btn-secondary" onclick="exportData()">
+                        <span>💾</span>
+                        导出数据
+                    </button>
+                </div>
+
+                <!-- 任务进度 -->
+                <div class="task-progress fade-in">
+                    <h3 class="progress-title">
+                        <span>⏳</span>
+                        任务进度
+                    </h3>
+                    <div class="progress-bar">
+                        <div class="progress-bar-fill" id="progress-bar"></div>
+                    </div>
+                    <div class="progress-text" id="progress-text">
+                        准备中...
+                    </div>
+                </div>
+
+
+            </div>
+        </div>
+    </div>
+
+    <!-- 页脚 -->
+    <footer class="footer">
+        <div class="footer-text">
+            © 2026 AI反诈卫士 - 基于YOLOv8的智能反诈检测系统 | 
+            <a href="/#">隐私政策</a> | 
+            <a href="/#">使用条款</a> | 
+            <a href="/#">联系我们</a>
+        </div>
+    </footer>
+
+    <script>
+        // 导航栏滚动效果
+        window.addEventListener('scroll', function() {
+            const navbar = document.getElementById('navbar');
+            if (window.scrollY > 100) {
+                navbar.classList.add('scrolled');
+            } else {
+                navbar.classList.remove('scrolled');
+            }
+        });
+
+        // 滚动动画
+        window.addEventListener('DOMContentLoaded', function() {
+            initScrollAnimation();
+        });
+
+        function initScrollAnimation() {
+            const fadeElements = document.querySelectorAll('.fade-in');
+            fadeElements.forEach(element => {
+                const elementTop = element.getBoundingClientRect().top;
+                const isVisible = elementTop < window.innerHeight - 100;
+                if (isVisible) {
+                    element.classList.add('visible');
+                }
+            });
+
+            window.addEventListener('scroll', function() {
+                fadeElements.forEach(element => {
+                    const elementTop = element.getBoundingClientRect().top;
+                    const isVisible = elementTop < window.innerHeight - 100;
+                    if (isVisible) {
+                        element.classList.add('visible');
+                    }
+                });
+            });
+        }
+
+        // 复选框切换
+        function toggleCheckbox(element) {
+            element.classList.toggle('checked');
+        }
+
+        // 生成PDF报告
+        function generatePDF() {
+            const progressBar = document.getElementById('progress-bar');
+            const progressText = document.getElementById('progress-text');
+            let progress = 0;
+
+            progressText.textContent = '正在生成报告...';
+
+            // 获取检测结果
+            const detectionResults = {% if detection_results %}{{ detection_results | tojson }}{% else %}[]{% endif %};
+            
+            if (detectionResults.length === 0) {
+                alert('请先上传图片进行检测，再生成PDF报告！');
+                return;
+            }
+
+            // 显示进度
+            const interval = setInterval(function() {
+                progress += 15;
+                if (progress > 100) {
+                    progress = 100;
+                }
+                progressBar.style.width = progress + '%';
+                if (progress < 100) {
+                    progressText.textContent = `正在生成报告... ${progress}%`;
+                } else {
+                    progressText.textContent = '报告生成完成';
+                }
+
+                if (progress >= 100) {
+                    clearInterval(interval);
+                }
+            }, 100);
+
+            // 调用API生成PDF
+            fetch('/api/generate-pdf', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    detection_results: detectionResults
+                })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('生成PDF失败');
+                }
+                return response.blob();
+            })
+            .then(blob => {
+                // 创建下载链接
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                a.download = '反诈分析报告_' + new Date().toISOString().slice(0, 19).replace(/[-:]/g, '') + '.pdf';
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                
+                setTimeout(function() {
+                    alert('PDF报告生成完成，已开始下载！');
+                }, 500);
+            })
+            .catch(error => {
+                clearInterval(interval);
+                progressText.textContent = '生成失败';
+                alert('生成PDF报告失败：' + error.message);
+            });
+        }
+
+        // 分享至执法部门
+        function shareToAuthority() {
+            // 跳转到国家反诈中心官方举报页面
+            window.open('https://www.12321.cn/', '_blank');
+        }
+
+        // 导出数据
+        function exportData() {
+            const detectionResults = {% if detection_results %}{{ detection_results | tojson }}{% else %}[]{% endif %};
+            
+            if (detectionResults.length === 0) {
+                alert('请先上传图片进行检测，再导出数据！');
+                return;
+            }
+            
+            // 导出为JSON格式
+            const dataStr = JSON.stringify(detectionResults, null, 2);
+            const dataBlob = new Blob([dataStr], {type: 'application/json'});
+            const url = URL.createObjectURL(dataBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = '反诈检测结果_' + new Date().toISOString().slice(0, 19).replace(/[-:]/g, '') + '.json';
+            link.click();
+            URL.revokeObjectURL(url);
+            
+            alert('数据导出完成，已开始下载！');
+        }
+
+
+    </script>
+</body>
+</html>

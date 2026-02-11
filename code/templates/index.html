@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI反诈卫士 - 基于YOLOv8的智能反诈检测系统</title>
+    <meta name="description" content="基于YOLOv8深度学习的反诈检测平台，支持AI换脸检测、诈骗二维码识别、钓鱼网站识别，守护您的网络安全">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* ========================= 设计系统 ========================= */
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-secondary: #111827;
+            --bg-card: #1a2035;
+            --bg-card-hover: #1f2847;
+            --bg-input: #0d1322;
+
+            --accent-cyan: #00e5ff;
+            --accent-blue: #2979ff;
+            --accent-green: #00e676;
+            --accent-red: #ff5252;
+            --accent-orange: #ffab40;
+            --accent-purple: #b388ff;
+
+            --text-primary: #e8eaf6;
+            --text-secondary: #90a4ae;
+            --text-muted: #546e7a;
+
+            --border-color: rgba(255,255,255,0.08);
+            --border-glow: rgba(0,229,255,0.3);
+
+            --gradient-hero: linear-gradient(135deg, #0a0e1a 0%, #0d1b3e 50%, #0a2540 100%);
+            --gradient-card: linear-gradient(145deg, #1a2035 0%, #151c2f 100%);
+            --gradient-accent: linear-gradient(135deg, #00e5ff, #2979ff);
+            --gradient-danger: linear-gradient(135deg, #ff5252, #ff1744);
+            --gradient-safe: linear-gradient(135deg, #00e676, #00c853);
+            --gradient-warn: linear-gradient(135deg, #ffab40, #ff9100);
+
+            --shadow-card: 0 8px 32px rgba(0,0,0,0.4);
+            --shadow-glow: 0 0 30px rgba(0,229,255,0.15);
+            --shadow-button: 0 4px 15px rgba(0,229,255,0.3);
+
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-xl: 20px;
+
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* ========================= 导航栏 ========================= */
+        .navbar {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+            padding: 0 40px; height: 70px;
+            display: flex; align-items: center; justify-content: space-between;
+            background: rgba(10, 14, 26, 0.85);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border-color);
+            transition: var(--transition);
+        }
+        .navbar.scrolled { background: rgba(10, 14, 26, 0.95); box-shadow: 0 4px 30px rgba(0,0,0,0.3); }
+        .nav-logo { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+        .nav-logo-icon {
+            width: 40px; height: 40px; background: var(--gradient-accent);
+            border-radius: 10px; display: flex; align-items: center; justify-content: center;
+            font-size: 20px; font-weight: 900; color: var(--bg-primary);
+        }
+        .nav-logo-text { font-size: 20px; font-weight: 700; color: var(--text-primary); }
+        .nav-logo-text span { color: var(--accent-cyan); }
+        .nav-links { display: flex; gap: 8px; list-style: none; }
+        .nav-links a {
+            color: var(--text-secondary); text-decoration: none; padding: 8px 18px;
+            border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; transition: var(--transition);
+        }
+        .nav-links a:hover, .nav-links a.active { color: var(--accent-cyan); background: rgba(0,229,255,0.08); }
+
+        /* ========================= Hero ========================= */
+        .hero {
+            position: relative; min-height: 100vh;
+            display: flex; align-items: center; justify-content: center; text-align: center;
+            background: var(--gradient-hero); overflow: hidden; padding-top: 70px;
+        }
+        .hero-bg { position: absolute; inset: 0; background: url('/static/images/hero-bg.png') center/cover no-repeat; opacity: 0.15; }
+        .hero-overlay { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 20%, var(--bg-primary) 80%); }
+        .hero-particles { position: absolute; inset: 0; overflow: hidden; }
+        .particle {
+            position: absolute; width: 2px; height: 2px; background: var(--accent-cyan);
+            border-radius: 50%; opacity: 0.6; animation: float-particle linear infinite;
+        }
+        @keyframes float-particle {
+            0% { transform: translateY(100vh) translateX(0); opacity: 0; }
+            10% { opacity: 0.6; } 90% { opacity: 0.6; }
+            100% { transform: translateY(-10vh) translateX(50px); opacity: 0; }
+        }
+        .hero-content { position: relative; z-index: 2; max-width: 800px; padding: 0 20px; }
+        .hero-badge {
+            display: inline-flex; align-items: center; gap: 8px;
+            background: rgba(0,229,255,0.1); border: 1px solid rgba(0,229,255,0.3);
+            border-radius: 50px; padding: 8px 20px; font-size: 13px;
+            color: var(--accent-cyan); margin-bottom: 24px; animation: fadeInUp 0.8s ease;
+        }
+        .hero-badge-dot { width: 8px; height: 8px; background: var(--accent-green); border-radius: 50%; animation: pulse-dot 2s infinite; }
+        @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        .hero h1 { font-size: 56px; font-weight: 900; line-height: 1.2; margin-bottom: 20px; animation: fadeInUp 0.8s ease 0.1s both; }
+        .hero h1 .gradient-text { background: var(--gradient-accent); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .hero-desc { font-size: 18px; color: var(--text-secondary); margin-bottom: 40px; max-width: 600px; margin-left: auto; margin-right: auto; animation: fadeInUp 0.8s ease 0.2s both; }
+        .hero-buttons { display: flex; gap: 16px; justify-content: center; animation: fadeInUp 0.8s ease 0.3s both; }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        .hero-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: 700px; margin: 50px auto 0; animation: fadeInUp 0.8s ease 0.4s both; }
+        .hero-stat { text-align: center; }
+        .hero-stat-value { font-size: 32px; font-weight: 900; color: var(--accent-cyan); }
+        .hero-stat-label { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+
+        /* ========================= 按钮 ========================= */
+        .btn {
+            display: inline-flex; align-items: center; gap: 8px; padding: 14px 32px;
+            border-radius: var(--radius-md); font-size: 15px; font-weight: 600;
+            text-decoration: none; cursor: pointer; border: none; transition: var(--transition);
+        }
+        .btn-primary { background: var(--gradient-accent); color: var(--bg-primary); box-shadow: var(--shadow-button); }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,229,255,0.4); }
+        .btn-ghost { background: rgba(255,255,255,0.05); color: var(--text-primary); border: 1px solid var(--border-color); }
+        .btn-ghost:hover { background: rgba(255,255,255,0.1); border-color: var(--accent-cyan); }
+
+        /* ========================= Section通用 ========================= */
+        .section-header { text-align: center; margin-bottom: 60px; }
+        .section-tag {
+            display: inline-flex; align-items: center; gap: 6px; font-size: 13px;
+            color: var(--accent-cyan); text-transform: uppercase; letter-spacing: 2px;
+            font-weight: 600; margin-bottom: 16px;
+        }
+        .section-tag::before, .section-tag::after { content: ""; width: 20px; height: 1px; background: var(--accent-cyan); }
+        .section-title { font-size: 40px; font-weight: 800; margin-bottom: 16px; }
+        .section-desc { font-size: 16px; color: var(--text-secondary); max-width: 600px; margin: 0 auto; }
+
+        /* ========================= 检测区域 ========================= */
+        #detect { background: var(--bg-secondary); padding: 100px 0; }
+        .detect-container { max-width: 1400px; margin: 0 auto; padding: 0 40px; }
+        .detect-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 40px; }
+        .detect-card {
+            background: var(--gradient-card); border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl); padding: 30px; box-shadow: var(--shadow-card);
+        }
+        .card-title {
+            font-size: 18px; font-weight: 700; margin-bottom: 24px;
+            display: flex; align-items: center; gap: 10px; color: var(--accent-cyan);
+        }
+        .card-title-icon {
+            width: 32px; height: 32px; border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 16px; background: rgba(0,229,255,0.1);
+        }
+
+        /* 模型选择 */
+        .model-selector { display: flex; gap: 10px; margin-bottom: 24px; }
+        .model-btn {
+            flex: 1; padding: 12px 16px; background: var(--bg-input);
+            border: 1px solid var(--border-color); border-radius: var(--radius-md);
+            color: var(--text-secondary); font-size: 13px; font-weight: 600;
+            cursor: pointer; transition: var(--transition); text-align: center;
+        }
+        .model-btn.active { background: rgba(0,229,255,0.1); border-color: var(--accent-cyan); color: var(--accent-cyan); box-shadow: 0 0 15px rgba(0,229,255,0.15); }
+        .model-btn:hover:not(.active) { border-color: rgba(255,255,255,0.2); color: var(--text-primary); }
+
+        /* 上传区域 */
+        .upload-zone {
+            border: 2px dashed rgba(255,255,255,0.12); border-radius: var(--radius-lg);
+            padding: 40px 20px; text-align: center; cursor: pointer;
+            transition: var(--transition); background: var(--bg-input); margin-bottom: 20px;
+        }
+        .upload-zone:hover, .upload-zone.dragover { border-color: var(--accent-cyan); background: rgba(0,229,255,0.03); }
+        .upload-icon { font-size: 48px; margin-bottom: 12px; }
+        .upload-text { font-size: 15px; color: var(--text-secondary); margin-bottom: 6px; }
+        .upload-hint { font-size: 12px; color: var(--text-muted); }
+        .upload-btn {
+            display: inline-flex; align-items: center; gap: 8px; margin-top: 16px;
+            padding: 10px 28px; background: var(--gradient-accent); border: none;
+            border-radius: var(--radius-md); color: var(--bg-primary); font-weight: 700;
+            font-size: 14px; cursor: pointer; transition: var(--transition);
+        }
+        .upload-btn:hover { transform: translateY(-2px); box-shadow: var(--shadow-button); }
+
+        /* 预览 */
+        .preview-area {
+            border-radius: var(--radius-lg); overflow: hidden; background: var(--bg-input);
+            min-height: 280px; display: flex; align-items: center; justify-content: center;
+        }
+        .preview-area img { width: 100%; height: 100%; max-height: 400px; object-fit: contain; }
+        .preview-placeholder { color: var(--text-muted); font-size: 14px; text-align: center; padding: 40px; }
+
+        /* 结果区域 */
+        .result-section { display: flex; flex-direction: column; gap: 20px; }
+        .result-conclusion {
+            padding: 24px; border-radius: var(--radius-lg); text-align: center;
+            position: relative; overflow: hidden; transition: var(--transition);
+        }
+        .result-conclusion.safe { background: linear-gradient(135deg, rgba(0,230,118,0.1), rgba(0,200,83,0.05)); border: 1px solid rgba(0,230,118,0.3); }
+        .result-conclusion.danger { background: linear-gradient(135deg, rgba(255,82,82,0.1), rgba(255,23,68,0.05)); border: 1px solid rgba(255,82,82,0.3); }
+        .result-conclusion.warning { background: linear-gradient(135deg, rgba(255,171,64,0.1), rgba(255,145,0,0.05)); border: 1px solid rgba(255,171,64,0.3); }
+        .result-conclusion.unknown { background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); }
+        .result-conclusion-icon { font-size: 48px; margin-bottom: 8px; }
+        .result-conclusion-text { font-size: 24px; font-weight: 800; }
+        .result-conclusion.safe .result-conclusion-text { color: var(--accent-green); }
+        .result-conclusion.danger .result-conclusion-text { color: var(--accent-red); }
+        .result-conclusion.warning .result-conclusion-text { color: var(--accent-orange); }
+        .result-conclusion.unknown .result-conclusion-text { color: var(--text-muted); }
+
+        .result-risk-tag {
+            display: inline-flex; align-items: center; gap: 6px; padding: 6px 16px;
+            border-radius: 50px; font-size: 13px; font-weight: 700; margin-top: 8px;
+        }
+        .risk-safe { background: rgba(0,230,118,0.2); color: var(--accent-green); }
+        .risk-danger { background: rgba(255,82,82,0.2); color: var(--accent-red); }
+        .risk-warning { background: rgba(255,171,64,0.2); color: var(--accent-orange); }
+        .risk-unknown { background: rgba(255,255,255,0.1); color: var(--text-muted); }
+
+        /* 置信度 */
+        .confidence-section { background: var(--bg-input); border-radius: var(--radius-md); padding: 16px 20px; }
+        .confidence-label { font-size: 13px; color: var(--text-muted); margin-bottom: 10px; }
+        .confidence-bar-track { height: 10px; background: rgba(255,255,255,0.06); border-radius: 5px; overflow: hidden; }
+        .confidence-bar-fill {
+            height: 100%; background: var(--gradient-accent); border-radius: 5px;
+            transition: width 1s cubic-bezier(0.4, 0, 0.2, 1); position: relative;
+        }
+        .confidence-bar-fill::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 20px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4)); }
+        .confidence-value { font-size: 28px; font-weight: 900; color: var(--accent-cyan); margin-top: 8px; }
+
+        /* 详情项 */
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .detail-item { background: var(--bg-input); border-radius: var(--radius-md); padding: 16px; }
+        .detail-item-label { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+        .detail-item-value { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+
+        /* 处理建议 */
+        .suggestion-box {
+            background: var(--bg-input); border-radius: var(--radius-md);
+            padding: 18px; margin-top: 12px; border-left: 3px solid var(--accent-cyan);
+            transition: var(--transition);
+        }
+        .suggestion-box.risk-high { border-left-color: var(--accent-red); }
+        .suggestion-box.risk-mid { border-left-color: var(--accent-orange); }
+        .suggestion-box.risk-safe { border-left-color: var(--accent-green); }
+        .suggestion-label {
+            font-size: 12px; color: var(--accent-cyan); font-weight: 700;
+            text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .suggestion-text { font-size: 13px; color: var(--text-secondary); line-height: 1.8; }
+
+        /* ========================= 数据分析 ========================= */
+        #analysis { padding: 100px 0; }
+        .analysis-container { max-width: 1400px; margin: 0 auto; padding: 0 40px; }
+
+        /* 数据来源标签 */
+        .data-source-bar {
+            display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 30px;
+            padding: 16px 20px; background: rgba(0,229,255,0.03);
+            border: 1px solid rgba(0,229,255,0.1); border-radius: var(--radius-lg);
+        }
+        .data-source-item {
+            display: flex; align-items: center; gap: 6px; font-size: 12px;
+            color: var(--text-secondary); padding: 4px 12px;
+            background: rgba(0,229,255,0.06); border-radius: 50px;
+        }
+        .data-source-item::before { content: ""; width: 6px; height: 6px; background: var(--accent-cyan); border-radius: 50%; }
+
+        /* 关键数据卡片 */
+        .stats-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin-bottom: 40px; }
+        .stat-card {
+            background: var(--gradient-card); border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg); padding: 24px 20px; text-align: center;
+            transition: var(--transition); position: relative; overflow: hidden;
+        }
+        .stat-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--gradient-accent); opacity: 0; transition: var(--transition); }
+        .stat-card:hover { transform: translateY(-4px); border-color: var(--border-glow); box-shadow: var(--shadow-glow); }
+        .stat-card:hover::before { opacity: 1; }
+        .stat-card-icon { font-size: 28px; margin-bottom: 10px; }
+        .stat-card-value { font-size: 24px; font-weight: 900; color: var(--accent-cyan); margin-bottom: 4px; }
+        .stat-card-label { font-size: 12px; color: var(--text-muted); }
+
+        /* 图表 */
+        .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 40px; }
+        .chart-card {
+            background: var(--gradient-card); border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl); padding: 28px; box-shadow: var(--shadow-card);
+        }
+        .chart-card-title { font-size: 16px; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+        .chart-card-title span { font-size: 18px; }
+        .chart-card-source { font-size: 11px; color: var(--text-muted); margin-bottom: 16px; }
+        .chart-wrapper { position: relative; height: 300px; }
+        .chart-card.full-width { grid-column: 1 / -1; }
+        .chart-card.full-width .chart-wrapper { height: 350px; }
+
+        /* ========================= 案例展示 ========================= */
+        #cases { background: var(--bg-secondary); padding: 100px 0; }
+        .cases-container { max-width: 1400px; margin: 0 auto; padding: 0 40px; }
+        .cases-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+        .case-card {
+            background: var(--gradient-card); border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl); padding: 28px; transition: var(--transition);
+            display: flex; flex-direction: column;
+        }
+        .case-card:hover { transform: translateY(-6px); border-color: var(--border-glow); box-shadow: var(--shadow-glow); }
+        .case-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+        .case-type-tag {
+            font-size: 11px; font-weight: 700; padding: 4px 12px; border-radius: 50px;
+            background: rgba(0,229,255,0.1); color: var(--accent-cyan); border: 1px solid rgba(0,229,255,0.2);
+        }
+        .case-date { font-size: 12px; color: var(--text-muted); }
+        .case-card-title { font-size: 17px; font-weight: 700; margin-bottom: 12px; color: var(--text-primary); }
+        .case-loss { display: inline-flex; align-items: center; gap: 6px; font-size: 22px; font-weight: 900; color: var(--accent-red); margin-bottom: 14px; }
+        .case-loss-label { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+        .case-summary { font-size: 13px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 16px; flex: 1; }
+        .case-tip {
+            background: rgba(0,229,255,0.05); border: 1px solid rgba(0,229,255,0.15);
+            border-radius: var(--radius-md); padding: 12px 16px; font-size: 12px;
+            color: var(--accent-cyan); line-height: 1.6;
+        }
+        .case-tip strong { display: block; margin-bottom: 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+        .case-source { font-size: 11px; color: var(--text-muted); margin-top: 10px; text-align: right; }
+
+        /* 更多案例按钮 */
+        .more-cases-bar {
+            display: flex; justify-content: center; gap: 16px; margin-top: 40px; flex-wrap: wrap;
+        }
+        .more-cases-link {
+            display: inline-flex; align-items: center; gap: 8px; padding: 14px 32px;
+            border-radius: var(--radius-md); font-size: 14px; font-weight: 600;
+            text-decoration: none; cursor: pointer; transition: var(--transition);
+            border: 1px solid var(--border-color); color: var(--text-primary);
+            background: var(--gradient-card);
+        }
+        .more-cases-link:hover { border-color: var(--accent-cyan); box-shadow: var(--shadow-glow); transform: translateY(-2px); }
+        .more-cases-link.primary-link { background: var(--gradient-accent); color: var(--bg-primary); border: none; box-shadow: var(--shadow-button); }
+        .more-cases-link.primary-link:hover { box-shadow: 0 8px 25px rgba(0,229,255,0.4); }
+
+        /* ========================= 防骗指南 ========================= */
+        #tips { padding: 100px 0; }
+        .tips-container { max-width: 1400px; margin: 0 auto; padding: 0 40px; }
+        .tips-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+        .tip-card {
+            background: var(--gradient-card); border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg); padding: 28px 24px; text-align: center; transition: var(--transition);
+        }
+        .tip-card:hover { transform: translateY(-4px); border-color: var(--border-glow); }
+        .tip-icon { font-size: 40px; margin-bottom: 16px; }
+        .tip-title { font-size: 16px; font-weight: 700; margin-bottom: 10px; color: var(--text-primary); }
+        .tip-desc { font-size: 13px; color: var(--text-secondary); line-height: 1.7; }
+
+        /* ========================= 页脚 ========================= */
+        .footer { background: var(--bg-secondary); border-top: 1px solid var(--border-color); padding: 40px; text-align: center; }
+        .footer-text { font-size: 13px; color: var(--text-muted); }
+        .footer-text a { color: var(--accent-cyan); text-decoration: none; }
+
+        /* ========================= 响应式 ========================= */
+        @media (max-width: 1200px) { .stats-grid { grid-template-columns: repeat(3, 1fr); } .cases-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 900px) {
+            .detect-grid { grid-template-columns: 1fr; } .charts-grid { grid-template-columns: 1fr; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); } .tips-grid { grid-template-columns: repeat(2, 1fr); }
+            .hero h1 { font-size: 36px; } .navbar { padding: 0 20px; } .nav-links { display: none; }
+            .guide-grid { grid-template-columns: 1fr; }
+            .nav-right .nav-auth-btn { padding: 6px 14px; font-size: 12px; }
+        }
+        @media (max-width: 600px) {
+            .stats-grid { grid-template-columns: 1fr 1fr; } .cases-grid { grid-template-columns: 1fr; }
+            .tips-grid { grid-template-columns: 1fr; } .model-selector { flex-direction: column; }
+            .hero h1 { font-size: 28px; } .hero-buttons { flex-direction: column; align-items: center; }
+        }
+
+        /* ========================= 动画 ========================= */
+        .fade-in { opacity: 0; transform: translateY(30px); transition: opacity 0.6s ease, transform 0.6s ease; }
+        .fade-in.visible { opacity: 1; transform: translateY(0); }
+
+        /* loading */
+        .loading-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(10,14,26,0.8);
+            backdrop-filter: blur(8px); z-index: 9999;
+            align-items: center; justify-content: center; flex-direction: column; gap: 20px;
+        }
+        .loading-overlay.active { display: flex; }
+        .loading-spinner { width: 50px; height: 50px; border: 3px solid rgba(0,229,255,0.1); border-top: 3px solid var(--accent-cyan); border-radius: 50%; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-text { font-size: 15px; color: var(--accent-cyan); font-weight: 600; }
+
+        #file-input { display: none; }
+        
+        /* 案例筛选按钮 */
+        .filter-btn {
+            padding: 10px 20px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-input);
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .filter-btn:hover {
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+        .filter-btn.active {
+            background: rgba(0,229,255,0.1);
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+        
+        /* 分页按钮 */
+        .pagination-btn {
+            padding: 10px 20px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-input);
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .pagination-btn:hover:not(:disabled) {
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+        .pagination-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .pagination-info {
+            font-size: 13px;
+            color: var(--text-secondary);
+            padding: 0 16px;
+        }
+
+        /* ========================= 导航栏用户区域 ========================= */
+        .nav-right { display: flex; align-items: center; gap: 12px; }
+        .nav-auth-btn {
+            padding: 8px 20px; border-radius: var(--radius-sm); font-size: 13px;
+            font-weight: 600; cursor: pointer; transition: var(--transition); border: none;
+        }
+        .nav-login-btn { background: transparent; color: var(--accent-cyan); border: 1px solid rgba(0,229,255,0.3); }
+        .nav-login-btn:hover { background: rgba(0,229,255,0.1); }
+        .nav-register-btn { background: var(--gradient-accent); color: var(--bg-primary); }
+        .nav-register-btn:hover { box-shadow: var(--shadow-button); }
+        .nav-user-info { display: flex; align-items: center; gap: 10px; }
+        .nav-user-avatar {
+            width: 34px; height: 34px; border-radius: 50%;
+            background: var(--gradient-accent); display: flex; align-items: center; justify-content: center;
+            font-size: 14px; font-weight: 800; color: var(--bg-primary);
+        }
+        .nav-user-name { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+        .nav-logout-btn {
+            padding: 6px 14px; border-radius: var(--radius-sm); font-size: 12px;
+            background: rgba(255,82,82,0.1); color: var(--accent-red); border: 1px solid rgba(255,82,82,0.2);
+            cursor: pointer; transition: var(--transition);
+        }
+        .nav-logout-btn:hover { background: rgba(255,82,82,0.2); }
+
+        /* ========================= 模态框 ========================= */
+        .modal-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(10,14,26,0.85);
+            backdrop-filter: blur(10px); z-index: 10000;
+            align-items: center; justify-content: center;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-box {
+            background: var(--bg-card); border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl); padding: 40px; width: 100%; max-width: 420px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5); position: relative;
+            animation: modalIn 0.3s ease;
+        }
+        @keyframes modalIn { from { opacity: 0; transform: scale(0.95) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+        .modal-close {
+            position: absolute; top: 16px; right: 16px; width: 32px; height: 32px;
+            border-radius: 50%; background: rgba(255,255,255,0.05); border: none;
+            color: var(--text-muted); font-size: 18px; cursor: pointer; transition: var(--transition);
+            display: flex; align-items: center; justify-content: center;
+        }
+        .modal-close:hover { background: rgba(255,82,82,0.2); color: var(--accent-red); }
+        .modal-title { font-size: 24px; font-weight: 800; margin-bottom: 8px; text-align: center; }
+        .modal-subtitle { font-size: 13px; color: var(--text-muted); text-align: center; margin-bottom: 28px; }
+        .modal-tabs { display: flex; gap: 4px; margin-bottom: 24px; background: var(--bg-input); border-radius: var(--radius-md); padding: 4px; }
+        .modal-tab {
+            flex: 1; padding: 10px; text-align: center; border-radius: var(--radius-sm);
+            font-size: 14px; font-weight: 600; cursor: pointer; transition: var(--transition);
+            color: var(--text-muted); background: transparent; border: none;
+        }
+        .modal-tab.active { background: rgba(0,229,255,0.1); color: var(--accent-cyan); }
+        .modal-form { display: flex; flex-direction: column; gap: 16px; }
+        .modal-input-group { display: flex; flex-direction: column; gap: 6px; }
+        .modal-input-label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+        .modal-input {
+            padding: 12px 16px; background: var(--bg-input); border: 1px solid var(--border-color);
+            border-radius: var(--radius-md); color: var(--text-primary); font-size: 14px;
+            font-family: inherit; outline: none; transition: var(--transition);
+        }
+        .modal-input:focus { border-color: var(--accent-cyan); box-shadow: 0 0 0 3px rgba(0,229,255,0.1); }
+        .modal-input::placeholder { color: var(--text-muted); }
+        .modal-submit {
+            padding: 14px; background: var(--gradient-accent); color: var(--bg-primary);
+            border: none; border-radius: var(--radius-md); font-size: 15px;
+            font-weight: 700; cursor: pointer; transition: var(--transition); margin-top: 8px;
+        }
+        .modal-submit:hover { box-shadow: var(--shadow-button); transform: translateY(-1px); }
+        .modal-submit:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .modal-error { font-size: 13px; color: var(--accent-red); text-align: center; min-height: 20px; }
+        .modal-success { font-size: 13px; color: var(--accent-green); text-align: center; }
+
+        /* ========================= 使用说明 ========================= */
+        #guide { padding: 100px 0; background: var(--bg-secondary); }
+        .guide-container { max-width: 1400px; margin: 0 auto; padding: 0 40px; }
+        .guide-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+        .guide-card {
+            background: var(--gradient-card); border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl); padding: 32px; transition: var(--transition);
+        }
+        .guide-card:hover { border-color: var(--border-glow); }
+        .guide-card-title {
+            font-size: 18px; font-weight: 700; margin-bottom: 20px;
+            display: flex; align-items: center; gap: 10px; color: var(--accent-cyan);
+        }
+        .guide-card-title .step-num {
+            width: 32px; height: 32px; border-radius: 50%;
+            background: var(--gradient-accent); display: flex; align-items: center;
+            justify-content: center; font-size: 14px; font-weight: 800; color: var(--bg-primary);
+            flex-shrink: 0;
+        }
+        .guide-steps { display: flex; flex-direction: column; gap: 14px; }
+        .guide-step {
+            display: flex; align-items: flex-start; gap: 10px; font-size: 13px;
+            color: var(--text-secondary); line-height: 1.7;
+        }
+        .guide-step-icon { font-size: 16px; flex-shrink: 0; margin-top: 2px; }
+        .guide-note {
+            background: rgba(0,229,255,0.04); border: 1px solid rgba(0,229,255,0.12);
+            border-radius: var(--radius-md); padding: 16px; margin-top: 16px;
+            font-size: 12px; color: var(--accent-cyan); line-height: 1.7;
+        }
+        .guide-note strong { display: block; margin-bottom: 4px; font-size: 11px; letter-spacing: 1px; }
+        .guide-full-width { grid-column: 1 / -1; }
+
+        /* 结果更新动画 */
+        @keyframes resultPulse {
+            0% { opacity: 0.5; transform: scale(0.98); }
+            50% { opacity: 1; transform: scale(1.01); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .result-updated { animation: resultPulse 0.5s ease; }
+    </style>
+</head>
+<body>
+
+    <!-- Loading遮罩 -->
+    <div class="loading-overlay" id="loading-overlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text" id="loading-text">AI模型检测中，请稍候...</div>
+    </div>
+
+    <!-- 导航栏 -->
+    <nav class="navbar" id="navbar">
+        <a href="#" class="nav-logo">
+            <div class="nav-logo-icon">盾</div>
+            <div class="nav-logo-text">AI反诈<span>卫士</span></div>
+        </a>
+        <ul class="nav-links">
+            <li><a href="#hero" class="active">首页</a></li>
+            <li><a href="/report">报告预览</a></li>
+            <li><a href="#detect">智能检测</a></li>
+            <li><a href="#analysis">数据分析</a></li>
+            <li><a href="#cases">案例警示</a></li>
+            <li><a href="#guide">使用说明</a></li>
+            <li><a href="#tips">防骗指南</a></li>
+        </ul>
+        <div class="nav-right">
+            <!-- 未登录 -->
+            <div id="nav-guest">
+                <button class="nav-auth-btn nav-login-btn" onclick="openAuthModal('login')">登录</button>
+                <button class="nav-auth-btn nav-register-btn" onclick="openAuthModal('register')">注册</button>
+            </div>
+            <!-- 已登录 -->
+            <div id="nav-user" style="display:none;">
+                <div class="nav-user-info">
+                    <div class="nav-user-avatar" id="nav-avatar">U</div>
+                    <span class="nav-user-name" id="nav-username"></span>
+                    <button class="nav-logout-btn" onclick="doLogout()">退出</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ========================= 登录/注册模态框 ========================= -->
+    <div class="modal-overlay" id="auth-modal">
+        <div class="modal-box">
+            <button class="modal-close" onclick="closeAuthModal()">&times;</button>
+            <div class="modal-title">AI反诈卫士</div>
+            <div class="modal-subtitle">登录后可使用完整检测功能</div>
+            <div class="modal-tabs">
+                <button class="modal-tab active" id="tab-login" onclick="switchAuthTab('login')">登录</button>
+                <button class="modal-tab" id="tab-register" onclick="switchAuthTab('register')">注册</button>
+            </div>
+            <!-- 登录表单 -->
+            <div class="modal-form" id="form-login">
+                <div class="modal-input-group">
+                    <label class="modal-input-label">用户名</label>
+                    <input class="modal-input" type="text" id="login-username" placeholder="请输入用户名" autocomplete="username">
+                </div>
+                <div class="modal-input-group">
+                    <label class="modal-input-label">密码</label>
+                    <input class="modal-input" type="password" id="login-password" placeholder="请输入密码" autocomplete="current-password">
+                </div>
+                <div class="modal-error" id="login-error"></div>
+                <button class="modal-submit" onclick="doLogin()">登 录</button>
+            </div>
+            <!-- 注册表单 -->
+            <div class="modal-form" id="form-register" style="display:none;">
+                <div class="modal-input-group">
+                    <label class="modal-input-label">用户名</label>
+                    <input class="modal-input" type="text" id="reg-username" placeholder="2-20个字符" autocomplete="username">
+                </div>
+                <div class="modal-input-group">
+                    <label class="modal-input-label">密码</label>
+                    <input class="modal-input" type="password" id="reg-password" placeholder="至少6个字符" autocomplete="new-password">
+                </div>
+                <div class="modal-input-group">
+                    <label class="modal-input-label">确认密码</label>
+                    <input class="modal-input" type="password" id="reg-password2" placeholder="再次输入密码" autocomplete="new-password">
+                </div>
+                <div class="modal-error" id="reg-error"></div>
+                <button class="modal-submit" onclick="doRegister()">注 册</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================= Hero ========================= -->
+    <section class="hero" id="hero">
+        <div class="hero-bg"></div>
+        <div class="hero-overlay"></div>
+        <div class="hero-particles" id="particles"></div>
+        <div class="hero-content">
+            <div class="hero-badge">
+                <div class="hero-badge-dot"></div>
+                基于 YOLOv8 深度学习模型
+            </div>
+            <h1><span class="gradient-text">AI智能</span>反诈检测系统</h1>
+            <p class="hero-desc">
+                融合AI换脸检测、诈骗二维码识别、钓鱼网站识别三大核心能力，<br>
+                为您构建全方位的网络安全防护屏障
+            </p>
+            <div class="hero-buttons">
+                <a href="#detect" class="btn btn-primary">开始检测 →</a>
+                <a href="#analysis" class="btn btn-ghost">查看数据分析</a>
+            </div>
+            <div class="hero-stats">
+                <div class="hero-stat"><div class="hero-stat-value">3</div><div class="hero-stat-label">AI检测模型</div></div>
+                <div class="hero-stat"><div class="hero-stat-value">99%+</div><div class="hero-stat-label">检测准确率</div></div>
+                <div class="hero-stat"><div class="hero-stat-value">&lt;3s</div><div class="hero-stat-label">平均响应时间</div></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================= 检测区域 ========================= -->
+    <section id="detect">
+        <div class="detect-container">
+            <div class="section-header">
+                <div class="section-tag">Core Detection</div>
+                <h2 class="section-title">AI智能检测</h2>
+                <p class="section-desc">上传图片，AI模型将自动进行双重验证分析，精准识别各类诈骗威胁</p>
+            </div>
+            <div class="detect-grid">
+                <!-- 左侧：上传 -->
+                <div class="detect-card">
+                    <div class="card-title"><div class="card-title-icon">📤</div>检测图像上传</div>
+                    <div class="model-selector">
+                        <button class="model-btn active" data-type="deepfake" onclick="switchModel('deepfake', this)">🧠 AI换脸检测</button>
+                        <button class="model-btn" data-type="qrcode" onclick="switchModel('qrcode', this)">📱 二维码检测</button>
+                        <button class="model-btn" data-type="fakeinter" onclick="switchModel('fakeinter', this)">🌐 钓鱼网站检测</button>
+                    </div>
+                    <input type="file" id="file-input" accept="image/*">
+                    <div class="upload-zone" id="upload-zone">
+                        <div class="upload-icon">🖼️</div>
+                        <div class="upload-text">拖放图片到此处，或点击上传</div>
+                        <div class="upload-hint">支持 JPG / PNG / BMP / WebP，最大 20MB</div>
+                        <button type="button" class="upload-btn" id="browse-btn">选择文件上传</button>
+                    </div>
+                    <div class="preview-area" id="preview-area">
+                        <div class="preview-placeholder" id="preview-placeholder">
+                            <div style="font-size:40px; margin-bottom:12px;">🔍</div>
+                            上传图片后将在此显示预览<br>
+                            <span style="font-size:12px; color:var(--text-muted);">系统将调用YOLOv8模型进行双重验证检测</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧：结果 -->
+                <div class="detect-card">
+                    <div class="card-title"><div class="card-title-icon">📊</div>检测结果分析</div>
+                    <div class="result-section" id="result-section">
+                        <!-- 结论 -->
+                        <div class="result-conclusion unknown" id="result-conclusion">
+                            <div class="result-conclusion-icon" id="result-icon">🔍</div>
+                            <div class="result-conclusion-text" id="result-text">等待检测</div>
+                            <div class="result-risk-tag risk-unknown" id="result-risk-tag">● 等待检测</div>
+                        </div>
+                        <!-- 置信度 -->
+                        <div class="confidence-section">
+                            <div class="confidence-label">YOLO模型检测置信度</div>
+                            <div class="confidence-bar-track">
+                                <div class="confidence-bar-fill" id="conf-bar" style="width: 0%"></div>
+                            </div>
+                            <div class="confidence-value" id="conf-value">0.00%</div>
+                        </div>
+                        <!-- 详情 -->
+                        <div class="detail-grid">
+                            <div class="detail-item"><div class="detail-item-label">检测类型</div><div class="detail-item-value" id="det-type">请选择检测类型</div></div>
+                            <div class="detail-item"><div class="detail-item-label">YOLO判定</div><div class="detail-item-value" id="det-yolo">未检测</div></div>
+                            <div class="detail-item"><div class="detail-item-label">辅助验证</div><div class="detail-item-value" id="det-aux">未检测</div></div>
+                            <div class="detail-item"><div class="detail-item-label">风险等级</div><div class="detail-item-value" id="det-risk">未知</div></div>
+                        </div>
+                        <!-- 处理建议 -->
+                        <div class="suggestion-box" id="suggestion-box">
+                            <div class="suggestion-label">💡 处理建议</div>
+                            <div class="suggestion-text" id="suggestion-text">请上传图片开始检测，系统将自动调用AI模型进行分析。</div>
+                        </div>
+                        
+                        <!-- 报告预览按钮 -->
+                        <div style="margin-top: 20px; display: flex; justify-content: center;">
+                            <button id="report-btn" class="btn btn-primary" style="display: none;" onclick="previewReport()">
+                                📄 查看报告预览
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================= 数据分析 ========================= -->
+    <section id="analysis">
+        <div class="analysis-container">
+            <div class="section-header">
+                <div class="section-tag">Data Analysis</div>
+                <h2 class="section-title">诈骗态势分析</h2>
+                <p class="section-desc">基于公安部、最高检、国家反诈中心等权威公开数据，深度剖析电信网络诈骗趋势</p>
+            </div>
+
+            <!-- 数据来源标签 -->
+            <div class="data-source-bar fade-in">
+                {% for src in stats.data_sources %}
+                <div class="data-source-item">{{ src.name }}（{{ src.date }}）：{{ src.desc }}</div>
+                {% endfor %}
+            </div>
+
+            <!-- 关键数据卡片 -->
+            <div class="stats-grid fade-in">
+                <div class="stat-card">
+                    <div class="stat-card-icon">📋</div>
+                    <div class="stat-card-value">{{ stats.key_stats.total_cases_2025 }}</div>
+                    <div class="stat-card-label">2025年破获案件</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-card-icon">⚖️</div>
+                    <div class="stat-card-value">{{ stats.key_stats.total_prosecuted }}</div>
+                    <div class="stat-card-label">2025年起诉人数</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-card-icon">📈</div>
+                    <div class="stat-card-value">{{ stats.key_stats.prosecuted_growth }}</div>
+                    <div class="stat-card-label">起诉同比增长</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-card-icon">🚨</div>
+                    <div class="stat-card-value">{{ stats.key_stats.fraud_ratio }}</div>
+                    <div class="stat-card-label">占刑事案件比例</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-card-icon">👤</div>
+                    <div class="stat-card-value">{{ stats.key_stats.avg_victim_age }}</div>
+                    <div class="stat-card-label">高危年龄段</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-card-icon">🏆</div>
+                    <div class="stat-card-value">{{ stats.key_stats.top_type }}</div>
+                    <div class="stat-card-label">最高发类型</div>
+                </div>
+            </div>
+
+            <!-- 图表 -->
+            <div class="charts-grid">
+                <div class="chart-card fade-in">
+                    <div class="chart-card-title"><span>📊</span> 十大高发诈骗类型分布</div>
+                    <div class="chart-card-source">数据来源：{{ stats.fraud_types.source }}</div>
+                    <div class="chart-wrapper"><canvas id="chart-fraud-types"></canvas></div>
+                </div>
+                <div class="chart-card fade-in">
+                    <div class="chart-card-title"><span>👥</span> 受害者年龄分布</div>
+                    <div class="chart-card-source">数据来源：{{ stats.age_distribution.source }}</div>
+                    <div class="chart-wrapper"><canvas id="chart-age"></canvas></div>
+                </div>
+                <div class="chart-card fade-in">
+                    <div class="chart-card-title"><span>📈</span> 2025年月度破获案件趋势（万起）</div>
+                    <div class="chart-card-source">数据来源：{{ stats.monthly_cases.source }}</div>
+                    <div class="chart-wrapper"><canvas id="chart-monthly"></canvas></div>
+                </div>
+                <div class="chart-card fade-in">
+                    <div class="chart-card-title"><span>📡</span> 诈骗渠道分布</div>
+                    <div class="chart-card-source">数据来源：{{ stats.channels.source }}</div>
+                    <div class="chart-wrapper"><canvas id="chart-channels"></canvas></div>
+                </div>
+                <div class="chart-card full-width fade-in">
+                    <div class="chart-card-title"><span>📉</span> 近五年诈骗案件破获量与涉案金额趋势</div>
+                    <div class="chart-card-source">数据来源：{{ stats.yearly_loss.source }}</div>
+                    <div class="chart-wrapper"><canvas id="chart-yearly"></canvas></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================= 案例展示 ========================= -->
+    <section id="cases">
+        <div class="cases-container">
+            <div class="section-header">
+                <div class="section-tag">Case Studies</div>
+                <h2 class="section-title">典型案例警示</h2>
+                <p class="section-desc">真实诈骗案例剖析，提高防范意识，远离电信网络诈骗</p>
+            </div>
+            
+            <!-- 案例筛选器 -->
+            <div class="case-filter" style="margin-bottom: 30px; display: flex; gap: 10px; flex-wrap: wrap;">
+                <button class="filter-btn active" data-filter="all" onclick="filterCases('all', this)">全部案例</button>
+                <button class="filter-btn" data-filter="AI换脸诈骗" onclick="filterCases('AI换脸诈骗', this)">AI换脸诈骗</button>
+                <button class="filter-btn" data-filter="虚假投资理财" onclick="filterCases('虚假投资理财', this)">虚假投资理财</button>
+                <button class="filter-btn" data-filter="冒充公检法" onclick="filterCases('冒充公检法', this)">冒充公检法</button>
+                <button class="filter-btn" data-filter="刷单返利" onclick="filterCases('刷单返利', this)">刷单返利</button>
+                <button class="filter-btn" data-filter="虚假征信" onclick="filterCases('虚假征信', this)">虚假征信</button>
+                <button class="filter-btn" data-filter="网络婚恋交友" onclick="filterCases('网络婚恋交友', this)">网络婚恋交友</button>
+            </div>
+            
+            <div class="cases-grid" id="cases-grid">
+                {% for case in stats.typical_cases %}
+                <div class="case-card fade-in" data-type="{{ case.type }}" onclick="toggleCaseDetails(this)">
+                    <div class="case-card-header">
+                        <span class="case-type-tag">{{ case.type }}</span>
+                        <span class="case-date">{{ case.date }}</span>
+                    </div>
+                    <div class="case-card-title">{{ case.title }}</div>
+                    <div class="case-loss"><span class="case-loss-label">涉案金额</span>{{ case.loss }}</div>
+                    <div class="case-summary">{{ case.summary }}</div>
+                    <div class="case-tip"><strong>🛡️ 防范提示</strong>{{ case.tip }}</div>
+                    <div class="case-source">来源：{{ case.source }}</div>
+                    <div class="case-details" style="display: none; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-color);">
+                        <div style="font-size: 12px; color: var(--text-muted); line-height: 1.6;">
+                            <p><strong>案例特点：</strong>{{ case.type }}是当前高发的诈骗类型之一，具有很强的隐蔽性和欺骗性。</p>
+                            <p><strong>作案手法：</strong>犯罪分子通常利用受害人的信任、贪婪或恐惧心理，通过精心设计的话术和场景诱导受害人转账。</p>
+                            <p><strong>危害程度：</strong>此类诈骗一旦得逞，受害人往往损失惨重，且资金追回难度较大。</p>
+                            <p><strong>警方提示：</strong>遇到类似情况，一定要保持冷静，通过官方渠道核实信息，不要轻易转账。</p>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            
+            <!-- 分页控件 -->
+            <div class="case-pagination" style="margin-top: 40px; display: flex; justify-content: center; align-items: center; gap: 8px;">
+                <button class="pagination-btn" id="prev-page" onclick="changePage(-1)" disabled>上一页</button>
+                <div class="pagination-info" id="page-info">第 1 页，共 1 页</div>
+                <button class="pagination-btn" id="next-page" onclick="changePage(1)" disabled>下一页</button>
+            </div>
+            
+            <!-- 更多案例链接 -->
+            <div class="more-cases-bar fade-in">
+                <a href="https://www.12321.cn/" target="_blank" rel="noopener" class="more-cases-link primary-link">
+                    📱 国家反诈中心（12321举报平台） →
+                </a>
+                <a href="https://www.mps.gov.cn/" target="_blank" rel="noopener" class="more-cases-link">
+                    🏛️ 公安部官网
+                </a>
+                <a href="https://www.cac.gov.cn/" target="_blank" rel="noopener" class="more-cases-link">
+                    🌐 国家互联网信息办公室
+                </a>
+                <a href="https://www.spp.gov.cn/" target="_blank" rel="noopener" class="more-cases-link">
+                    ⚖️ 最高人民检察院
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================= 使用说明 ========================= -->
+    <section id="guide">
+        <div class="guide-container">
+            <div class="section-header">
+                <div class="section-tag">User Guide</div>
+                <h2 class="section-title">系统使用说明</h2>
+                <p class="section-desc">快速了解如何使用AI反诈卫士的各项检测功能</p>
+            </div>
+
+            <div class="guide-grid">
+                <!-- 步骤1 -->
+                <div class="guide-card fade-in">
+                    <div class="guide-card-title"><div class="step-num">1</div>选择检测类型</div>
+                    <div class="guide-steps">
+                        <div class="guide-step"><span class="guide-step-icon">🧠</span><span><strong>AI换脸检测</strong> — 上传人脸照片或视频截图，系统自动识别是否存在AI深度伪造（DeepFake）换脸痕迹。适用于视频通话截图、社交头像等场景。</span></div>
+                        <div class="guide-step"><span class="guide-step-icon">📱</span><span><strong>诈骗二维码检测</strong> — 上传二维码图片，系统通过YOLOv8视觉模型+内容分析双重验证，识别是否为恶意钓鱼二维码。</span></div>
+                        <div class="guide-step"><span class="guide-step-icon">🌐</span><span><strong>钓鱼网站检测</strong> — 上传网页截图，系统分析页面视觉特征和布局模式，判断是否为仿冒的钓鱼诈骗网站。</span></div>
+                    </div>
+                </div>
+                <!-- 步骤2 -->
+                <div class="guide-card fade-in">
+                    <div class="guide-card-title"><div class="step-num">2</div>上传检测图片</div>
+                    <div class="guide-steps">
+                        <div class="guide-step"><span class="guide-step-icon">📤</span><span>点击上传区域或拖拽图片到上传框内，支持 JPG、PNG、BMP、WebP 格式，文件大小不超过 20MB。</span></div>
+                        <div class="guide-step"><span class="guide-step-icon">⚡</span><span>图片上传后自动开始检测，无需手动点击"开始"按钮。检测过程通常在10-30秒内完成，具体时间取决于图片复杂度和服务器性能。</span></div>
+                        <div class="guide-step"><span class="guide-step-icon">🔄</span><span>支持连续上传多张图片检测，结果会实时更新，页面不会刷新或跳转。</span></div>
+                    </div>
+                    <div class="guide-note">
+                        <strong>💡 图片建议</strong>
+                        换脸检测建议上传清晰正脸照片；二维码检测建议完整拍摄二维码区域；网站检测建议截取完整网页页面。
+                    </div>
+                </div>
+                <!-- 步骤3 -->
+                <div class="guide-card fade-in">
+                    <div class="guide-card-title"><div class="step-num">3</div>查看检测结果</div>
+                    <div class="guide-steps">
+                        <div class="guide-step"><span class="guide-step-icon">🛡️</span><span><strong>安全（绿色）</strong> — YOLO模型判定为正常/真实，未发现明显风险特征。</span></div>
+                        <div class="guide-step"><span class="guide-step-icon">⚠️</span><span><strong>中风险（橙色）</strong> — 存在部分可疑特征，建议谨慎对待，通过官方渠道核实。</span></div>
+                        <div class="guide-step"><span class="guide-step-icon">🚨</span><span><strong>高风险（红色）</strong> — 检测到明显的伪造/诈骗特征，请立即停止相关操作。</span></div>
+                        <div class="guide-step"><span class="guide-step-icon">📊</span><span><strong>置信度</strong> — 显示YOLOv8模型对判定结果的信心程度，数值越高越可靠。</span></div>
+                    </div>
+                </div>
+                <!-- 步骤4 -->
+                <div class="guide-card fade-in">
+                    <div class="guide-card-title"><div class="step-num">4</div>参考处理建议</div>
+                    <div class="guide-steps">
+                        <div class="guide-step"><span class="guide-step-icon">💡</span><span>系统会根据检测类型和风险等级自动生成针对性的处理建议，包括具体的防护措施和应急联系方式。</span></div>
+                        <div class="guide-step"><span class="guide-step-icon">📞</span><span>如遇疑似诈骗情况，请立即拨打全国反诈热线 <strong>96110</strong>，或拨打 <strong>110</strong> 报警。</span></div>
+                        <div class="guide-step"><span class="guide-step-icon">📲</span><span>建议安装<strong>国家反诈中心APP</strong>，开启来电预警和短信预警功能，实时防护。</span></div>
+                    </div>
+                </div>
+                <!-- 步骤5 -->
+                <div class="guide-card fade-in">
+                    <div class="guide-card-title"><div class="step-num">5</div>查看报告预览</div>
+                    <div class="guide-steps">
+                        <div class="guide-step"><span class="guide-step-icon">📋</span><span>检测完成后，点击"查看报告预览"按钮，系统将生成详细的反诈分析报告。</span></div>
+                        <div class="guide-step"><span class="guide-step-icon">🔗</span><span>报告将根据检测类型自动匹配相应的诈骗链路拆解和类似案例分析，提供更有针对性的防范建议。</span></div>
+                        <div class="guide-step"><span class="guide-step-icon">📄</span><span>支持生成PDF格式报告，方便保存和分享。</span></div>
+                    </div>
+                </div>
+                <!-- 技术说明（全宽） -->
+                <div class="guide-card guide-full-width fade-in">
+                    <div class="guide-card-title"><div class="step-num">★</div>技术架构说明</div>
+                    <div class="guide-steps">
+                        <div class="guide-step"><span class="guide-step-icon">🤖</span><span><strong>核心模型</strong> — 基于 YOLOv8 (You Only Look Once v8) 深度学习框架，采用分类模型对图像进行特征提取和分类判定。三个检测功能分别训练了独立的专用模型。</span></div>
+                        <div class="guide-step"><span class="guide-step-icon">🔍</span><span><strong>双重验证</strong> — 每项检测均采用"YOLO视觉模型 + 辅助特征规则"双重验证机制。YOLO模型负责图像特征识别，辅助规则对内容/特征进行二次校验，降低误报率。</span></div>
+                        <div class="guide-step"><span class="guide-step-icon">🏗️</span><span><strong>系统架构</strong> — 前端 HTML/CSS/JavaScript + 后端 Python Flask + YOLOv8 推理引擎 + Chart.js 数据可视化。所有检测均在本地服务器完成，图片数据不上传至外部。</span></div>
+                        <div class="guide-step"><span class="guide-step-icon">📊</span><span><strong>数据分析</strong> — 诈骗态势数据来源于公安部刑侦局、最高人民检察院、国家反诈中心等权威机构的公开通报和统计数据。</span></div>
+                        <div class="guide-step"><span class="guide-step-icon">⚡</span><span><strong>性能优化</strong> — 系统采用模型预加载和计算优化技术，提高检测响应速度，减少等待时间。</span></div>
+                    </div>
+                    <div class="guide-note">
+                        <strong>⚠️ 免责声明</strong>
+                        本系统检测结果仅供参考，不作为法律依据。AI模型存在误判可能，请结合实际情况综合判断。遇到疑似诈骗行为，请第一时间联系公安机关。
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================= 防骗指南 ========================= -->
+    <section id="tips">
+        <div class="tips-container">
+            <div class="section-header">
+                <div class="section-tag">Safety Guide</div>
+                <h2 class="section-title">防骗安全指南</h2>
+                <p class="section-desc">掌握反诈核心知识，守护个人财产安全</p>
+            </div>
+            <div class="tips-grid">
+                <div class="tip-card fade-in"><div class="tip-icon">🧠</div><div class="tip-title">识别AI换脸</div><div class="tip-desc">视频通话中要求对方做复杂动作（转头、眨眼、摸耳朵），AI换脸难以实时响应。涉及转账务必当面或电话二次确认。</div></div>
+                <div class="tip-card fade-in"><div class="tip-icon">📱</div><div class="tip-title">警惕可疑二维码</div><div class="tip-desc">不扫来源不明的二维码，扫码前确认活动真实性。扫码后若要求输入密码或银行信息，立即退出。</div></div>
+                <div class="tip-card fade-in"><div class="tip-icon">🌐</div><div class="tip-title">辨别钓鱼网站</div><div class="tip-desc">检查网址是否为官方域名，正规银行网站以.com.cn结尾。不要通过短信链接登录任何账户或输入密码。</div></div>
+                <div class="tip-card fade-in"><div class="tip-icon">🔒</div><div class="tip-title">保护个人信息</div><div class="tip-desc">不向陌生人透露身份证号、银行卡号、验证码。如遇可疑情况，拨打全国反诈热线 96110。</div></div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <p class="footer-text">
+            AI反诈卫士 &copy; 2024-2025 &nbsp;|&nbsp; 基于 YOLOv8 深度学习技术 &nbsp;|&nbsp;
+            数据来源：公安部刑侦局、最高人民检察院、国家反诈中心 &nbsp;|&nbsp;
+            遇到诈骗请拨打 <a href="tel:96110">96110</a>
+        </p>
+    </footer>
+
+    <!-- ========================= JavaScript ========================= -->
+    <script>
+        // ============ 粒子效果 ============
+        (function() {
+            const c = document.getElementById('particles');
+            for (let i = 0; i < 40; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                p.style.left = Math.random() * 100 + '%';
+                p.style.animationDuration = (6 + Math.random() * 10) + 's';
+                p.style.animationDelay = Math.random() * 10 + 's';
+                p.style.width = (1 + Math.random() * 2) + 'px';
+                p.style.height = p.style.width;
+                c.appendChild(p);
+            }
+        })();
+
+        // ============ 导航栏滚动 ============
+        window.addEventListener('scroll', function() {
+            document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 50);
+            const sections = document.querySelectorAll('section');
+            const links = document.querySelectorAll('.nav-links a');
+            sections.forEach(sec => {
+                const top = sec.offsetTop - 100, bottom = top + sec.offsetHeight;
+                if (window.scrollY >= top && window.scrollY < bottom) {
+                    links.forEach(l => l.classList.remove('active'));
+                    const t = document.querySelector('.nav-links a[href="#' + sec.id + '"]');
+                    if (t) t.classList.add('active');
+                }
+            });
+        });
+
+        // ============ 滚动渐入 ============
+        const observer = new IntersectionObserver(entries => {
+            entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+        }, { threshold: 0.1 });
+        document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+
+        // ============ 平滑滚动 ============
+        document.querySelectorAll('a[href^="#"]').forEach(a => {
+            a.addEventListener('click', function(e) {
+                e.preventDefault();
+                const t = document.querySelector(this.getAttribute('href'));
+                if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
+
+        // ============ 当前模型类型 ============
+        let currentModelType = 'deepfake';
+        // 存储检测结果
+        let currentDetectionResult = null;
+
+        function switchModel(type, btn) {
+            document.querySelectorAll('.model-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentModelType = type;
+        }
+
+        // ============ AJAX文件上传（不刷新页面） ============
+        const browseBtn = document.getElementById('browse-btn');
+        const fileInput = document.getElementById('file-input');
+        const uploadZone = document.getElementById('upload-zone');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const loadingText = document.getElementById('loading-text');
+
+        browseBtn.addEventListener('click', function(e) { e.stopPropagation(); fileInput.click(); });
+        uploadZone.addEventListener('click', function(e) { if (e.target !== browseBtn) fileInput.click(); });
+
+        fileInput.addEventListener('change', function() {
+            if (fileInput.files.length > 0) doAjaxUpload(fileInput.files[0]);
+        });
+
+        uploadZone.addEventListener('dragover', function(e) { e.preventDefault(); this.classList.add('dragover'); });
+        uploadZone.addEventListener('dragleave', function() { this.classList.remove('dragover'); });
+        uploadZone.addEventListener('drop', function(e) {
+            e.preventDefault(); this.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) doAjaxUpload(e.dataTransfer.files[0]);
+        });
+
+        function doAjaxUpload(file) {
+            // 显示loading
+            const modelNames = { deepfake: 'AI换脸检测', qrcode: '二维码检测', fakeinter: '钓鱼网站检测' };
+            loadingText.textContent = modelNames[currentModelType] + ' 模型分析中，请稍候...';
+            loadingOverlay.classList.add('active');
+
+            // 立即显示预览
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const previewArea = document.getElementById('preview-area');
+                previewArea.innerHTML = '<img src="' + e.target.result + '" alt="上传的检测图片">';
+            };
+            reader.readAsDataURL(file);
+
+            // 构造 FormData 并 AJAX 提交
+            const formData = new FormData();
+            formData.append('image', file);
+            formData.append('model_type', currentModelType);
+
+            fetch('/api/detect', {
+                method: 'POST',
+                body: formData
+            })
+            .then(resp => {
+                if (!resp.ok) throw new Error('服务器返回错误: ' + resp.status);
+                return resp.json();
+            })
+            .then(data => {
+                loadingOverlay.classList.remove('active');
+                updateDetectionResult(data.detection);
+                // 重置 file input 以支持重复上传同一文件
+                fileInput.value = '';
+            })
+            .catch(err => {
+                loadingOverlay.classList.remove('active');
+                fileInput.value = '';
+                alert('检测请求失败：' + err.message + '\n请确保后端服务正在运行。');
+            });
+        }
+
+        // ============ 更新检测结果（无需刷新） ============
+        function updateDetectionResult(det) {
+            const riskMap = {
+                '安全': { cls: 'safe', icon: '🛡️', tag: '● 安全', sugCls: 'risk-safe' },
+                '高风险': { cls: 'danger', icon: '🚨', tag: '● 高风险', sugCls: 'risk-high' },
+                '中风险': { cls: 'warning', icon: '⚠️', tag: '● 中风险', sugCls: 'risk-mid' },
+                '未知': { cls: 'unknown', icon: '🔍', tag: '● 等待检测', sugCls: '' }
+            };
+            const r = riskMap[det.final_risk] || riskMap['未知'];
+
+            // 存储检测结果
+            currentDetectionResult = det;
+
+            // 结论区域
+            const conclusion = document.getElementById('result-conclusion');
+            conclusion.className = 'result-conclusion ' + r.cls + ' result-updated';
+            document.getElementById('result-icon').textContent = r.icon;
+            document.getElementById('result-text').textContent = det.final_conclusion;
+            const riskTag = document.getElementById('result-risk-tag');
+            riskTag.className = 'result-risk-tag risk-' + r.cls;
+            riskTag.textContent = r.tag;
+
+            // 置信度
+            const confNum = parseFloat(det.visual_conf) || 0;
+            document.getElementById('conf-bar').style.width = confNum + '%';
+            document.getElementById('conf-value').textContent = det.visual_conf;
+
+            // 详情
+            document.getElementById('det-type').textContent = det.type;
+            document.getElementById('det-yolo').textContent = det.visual_result;
+            document.getElementById('det-aux').textContent = det.content_result;
+            document.getElementById('det-risk').textContent = det.final_risk;
+
+            // 处理建议
+            const sugBox = document.getElementById('suggestion-box');
+            sugBox.className = 'suggestion-box ' + r.sugCls;
+            document.getElementById('suggestion-text').textContent = det.suggestion;
+
+            // 显示报告预览按钮
+            document.getElementById('report-btn').style.display = 'inline-flex';
+
+            // 滚动到检测区域（不跳转到顶部）
+            document.getElementById('detect').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+            // 移除动画类
+            setTimeout(() => conclusion.classList.remove('result-updated'), 600);
+        }
+
+        // ============ 报告预览功能 ============
+        function previewReport() {
+            if (!currentDetectionResult) {
+                alert('请先进行检测，再查看报告预览！');
+                return;
+            }
+            
+            // 传递检测结果到报告页面
+            const detectionData = JSON.stringify([currentDetectionResult]);
+            const reportUrl = '/report?detection=' + encodeURIComponent(detectionData);
+            
+            // 跳转到报告预览页面
+            window.location.href = reportUrl;
+        }
+
+        // ============ 用户认证系统 ============
+        function openAuthModal(tab) {
+            document.getElementById('auth-modal').classList.add('active');
+            switchAuthTab(tab || 'login');
+            // 清空表单
+            document.querySelectorAll('.modal-input').forEach(i => i.value = '');
+            document.querySelectorAll('.modal-error').forEach(e => e.textContent = '');
+        }
+
+        function closeAuthModal() {
+            document.getElementById('auth-modal').classList.remove('active');
+        }
+
+        function switchAuthTab(tab) {
+            document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+            document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+            document.getElementById('form-login').style.display = tab === 'login' ? 'flex' : 'none';
+            document.getElementById('form-register').style.display = tab === 'register' ? 'flex' : 'none';
+            document.querySelectorAll('.modal-error').forEach(e => e.textContent = '');
+        }
+
+        // 回车提交
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && document.getElementById('auth-modal').classList.contains('active')) {
+                if (document.getElementById('form-login').style.display !== 'none') doLogin();
+                else doRegister();
+            }
+        });
+
+        // 点击遮罩关闭
+        document.getElementById('auth-modal').addEventListener('click', function(e) {
+            if (e.target === this) closeAuthModal();
+        });
+
+        function doLogin() {
+            const username = document.getElementById('login-username').value.trim();
+            const password = document.getElementById('login-password').value;
+            const errEl = document.getElementById('login-error');
+            errEl.textContent = '';
+
+            if (!username || !password) { errEl.textContent = '请输入用户名和密码'; return; }
+
+            fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) { errEl.textContent = data.error; return; }
+                closeAuthModal();
+                updateUserUI(data.username);
+            })
+            .catch(() => { errEl.textContent = '请求失败，请检查网络'; });
+        }
+
+        function doRegister() {
+            const username = document.getElementById('reg-username').value.trim();
+            const password = document.getElementById('reg-password').value;
+            const password2 = document.getElementById('reg-password2').value;
+            const errEl = document.getElementById('reg-error');
+            errEl.textContent = '';
+
+            if (!username || !password) { errEl.textContent = '请填写完整信息'; return; }
+            if (password !== password2) { errEl.textContent = '两次输入的密码不一致'; return; }
+            if (password.length < 6) { errEl.textContent = '密码至少6个字符'; return; }
+
+            fetch('/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) { errEl.textContent = data.error; return; }
+                closeAuthModal();
+                updateUserUI(data.username);
+            })
+            .catch(() => { errEl.textContent = '请求失败，请检查网络'; });
+        }
+
+        function doLogout() {
+            fetch('/api/logout', { method: 'POST' })
+            .then(() => {
+                document.getElementById('nav-guest').style.display = 'flex';
+                document.getElementById('nav-user').style.display = 'none';
+            });
+        }
+
+        function updateUserUI(username) {
+            document.getElementById('nav-guest').style.display = 'none';
+            document.getElementById('nav-user').style.display = 'block';
+            document.getElementById('nav-username').textContent = username;
+            document.getElementById('nav-avatar').textContent = username.charAt(0).toUpperCase();
+        }
+
+        // 页面加载检查登录状态
+        fetch('/api/user')
+        .then(r => r.json())
+        .then(data => {
+            if (data.logged_in) updateUserUI(data.username);
+        })
+        .catch(() => {});
+
+        // ============ Chart.js 全局配置 ============
+        Chart.defaults.color = '#90a4ae';
+        Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+        Chart.defaults.font.family = "'Noto Sans SC', sans-serif";
+
+        // ============ 图表1：诈骗类型分布 ============
+        new Chart(document.getElementById('chart-fraud-types'), {
+            type: 'doughnut',
+            data: {
+                labels: {{ stats.fraud_types.labels | tojson }},
+                datasets: [{ data: {{ stats.fraud_types.data | tojson }}, backgroundColor: {{ stats.fraud_types.colors | tojson }}, borderWidth: 0, hoverOffset: 8 }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false, cutout: '55%',
+                plugins: {
+                    legend: { position: 'right', labels: { padding: 12, usePointStyle: true, pointStyleWidth: 10, font: { size: 11 } } },
+                    tooltip: { callbacks: { label: ctx => ctx.label + ': ' + ctx.raw + '%' } }
+                }
+            }
+        });
+
+        // ============ 图表2：年龄分布 ============
+        new Chart(document.getElementById('chart-age'), {
+            type: 'polarArea',
+            data: {
+                labels: {{ stats.age_distribution.labels | tojson }},
+                datasets: [{ data: {{ stats.age_distribution.data | tojson }}, backgroundColor: {{ stats.age_distribution.colors | tojson }}.map(c => c + '99'), borderWidth: 1, borderColor: {{ stats.age_distribution.colors | tojson }} }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                scales: { r: { ticks: { display: false }, grid: { color: 'rgba(255,255,255,0.05)' } } },
+                plugins: {
+                    legend: { position: 'right', labels: { padding: 12, usePointStyle: true, pointStyleWidth: 10, font: { size: 11 } } },
+                    tooltip: { callbacks: { label: ctx => ctx.label + ': ' + ctx.raw + '%' } }
+                }
+            }
+        });
+
+        // ============ 图表3：月度趋势 ============
+        new Chart(document.getElementById('chart-monthly'), {
+            type: 'line',
+            data: {
+                labels: {{ stats.monthly_cases.labels | tojson }},
+                datasets: [{ label: '破获案件(万起)', data: {{ stats.monthly_cases.data | tojson }}, fill: true, backgroundColor: 'rgba(0,229,255,0.08)', borderColor: '#00e5ff', borderWidth: 2, pointBackgroundColor: '#00e5ff', pointBorderColor: '#0a0e1a', pointBorderWidth: 2, pointRadius: 4, pointHoverRadius: 7, tension: 0.4 }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.04)' } }, x: { grid: { display: false } } },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // ============ 图表4：渠道分布 ============
+        new Chart(document.getElementById('chart-channels'), {
+            type: 'bar',
+            data: {
+                labels: {{ stats.channels.labels | tojson }},
+                datasets: [{ label: '占比(%)', data: {{ stats.channels.data | tojson }}, backgroundColor: ['rgba(255,99,132,0.7)','rgba(255,159,64,0.7)','rgba(75,192,192,0.7)','rgba(54,162,235,0.7)','rgba(153,102,255,0.7)','rgba(0,229,255,0.7)'], borderRadius: 6, borderSkipped: false }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+                scales: { x: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { callback: v => v + '%' } }, y: { grid: { display: false } } },
+                plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ctx.raw + '%' } } }
+            }
+        });
+
+        // ============ 图表5：年度趋势 ============
+        new Chart(document.getElementById('chart-yearly'), {
+            type: 'bar',
+            data: {
+                labels: {{ stats.yearly_loss.labels | tojson }},
+                datasets: [
+                    { label: '破获案件(万起)', data: {{ stats.yearly_loss.cases | tojson }}, backgroundColor: 'rgba(0,229,255,0.5)', borderColor: '#00e5ff', borderWidth: 1, borderRadius: 8, borderSkipped: false, yAxisID: 'y', order: 2 },
+                    { label: '涉案金额(亿元)', data: {{ stats.yearly_loss.amount | tojson }}, type: 'line', borderColor: '#ff5252', backgroundColor: 'rgba(255,82,82,0.1)', borderWidth: 3, pointBackgroundColor: '#ff5252', pointBorderColor: '#0a0e1a', pointBorderWidth: 2, pointRadius: 5, pointHoverRadius: 8, fill: true, tension: 0.3, yAxisID: 'y1', order: 1 }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                scales: {
+                    y: { position: 'left', beginAtZero: true, grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { callback: v => v + '万' }, title: { display: true, text: '破获案件(万起)', color: '#00e5ff', font: { size: 12 } } },
+                    y1: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { callback: v => v + '亿' }, title: { display: true, text: '涉案金额(亿元)', color: '#ff5252', font: { size: 12 } } },
+                    x: { grid: { display: false }, ticks: { font: { size: 12, weight: 'bold' } } }
+                },
+                plugins: { legend: { labels: { padding: 20, usePointStyle: true, font: { size: 12 } } } }
+            }
+        });
+        
+        // 案例筛选功能
+        function filterCases(filter, element) {
+            // 更新按钮状态
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            element.classList.add('active');
+            
+            // 筛选案例
+            const cases = document.querySelectorAll('.case-card');
+            cases.forEach(caseCard => {
+                if (filter === 'all' || caseCard.dataset.type === filter) {
+                    caseCard.style.display = 'block';
+                    caseCard.style.opacity = '0';
+                    caseCard.style.transform = 'translateY(20px)';
+                    setTimeout(() => {
+                        caseCard.style.opacity = '1';
+                        caseCard.style.transform = 'translateY(0)';
+                    }, 100);
+                } else {
+                    caseCard.style.display = 'none';
+                }
+            });
+        }
+        
+        // 案例详情展开/收起功能
+        function toggleCaseDetails(element) {
+            const details = element.querySelector('.case-details');
+            if (details) {
+                if (details.style.display === 'none' || details.style.display === '') {
+                    details.style.display = 'block';
+                    details.style.opacity = '0';
+                    details.style.transform = 'translateY(-10px)';
+                    setTimeout(() => {
+                        details.style.opacity = '1';
+                        details.style.transform = 'translateY(0)';
+                    }, 300);
+                    element.style.transform = 'translateY(-4px)';
+                    element.style.borderColor = 'var(--border-glow)';
+                    element.style.boxShadow = 'var(--shadow-glow)';
+                } else {
+                    details.style.opacity = '0';
+                    details.style.transform = 'translateY(-10px)';
+                    setTimeout(() => {
+                        details.style.display = 'none';
+                        element.style.transform = '';
+                        element.style.borderColor = '';
+                        element.style.boxShadow = '';
+                    }, 300);
+                }
+            }
+        }
+        
+        // 分页功能
+        let currentPage = 1;
+        let casesPerPage = 6; // 每页显示6个案例
+        let totalPages = 1;
+        let allCases = [];
+        let filteredCases = [];
+        
+        // 初始化分页
+        function initPagination() {
+            allCases = Array.from(document.querySelectorAll('.case-card'));
+            filteredCases = [...allCases];
+            totalPages = Math.ceil(filteredCases.length / casesPerPage);
+            updatePagination();
+            showPage(currentPage);
+        }
+        
+        // 显示指定页面的案例
+        function showPage(page) {
+            const startIndex = (page - 1) * casesPerPage;
+            const endIndex = startIndex + casesPerPage;
+            
+            filteredCases.forEach((caseCard, index) => {
+                if (index >= startIndex && index < endIndex) {
+                    caseCard.style.display = 'block';
+                    caseCard.style.opacity = '0';
+                    caseCard.style.transform = 'translateY(20px)';
+                    setTimeout(() => {
+                        caseCard.style.opacity = '1';
+                        caseCard.style.transform = 'translateY(0)';
+                    }, 100);
+                } else {
+                    caseCard.style.display = 'none';
+                }
+            });
+        }
+        
+        // 切换页面
+        function changePage(direction) {
+            const newPage = currentPage + direction;
+            if (newPage >= 1 && newPage <= totalPages) {
+                currentPage = newPage;
+                updatePagination();
+                showPage(currentPage);
+            }
+        }
+        
+        // 更新分页状态
+        function updatePagination() {
+            document.getElementById('prev-page').disabled = currentPage === 1;
+            document.getElementById('next-page').disabled = currentPage === totalPages;
+            document.getElementById('page-info').textContent = `第 ${currentPage} 页，共 ${totalPages} 页`;
+        }
+        
+        // 重新初始化分页（用于筛选后）
+        function reinitPagination() {
+            currentPage = 1;
+            filteredCases = Array.from(document.querySelectorAll('.case-card')).filter(card => card.style.display !== 'none');
+            totalPages = Math.ceil(filteredCases.length / casesPerPage);
+            updatePagination();
+            showPage(currentPage);
+        }
+        
+        // 修改筛选函数，添加分页支持
+        function filterCases(filter, element) {
+            // 更新按钮状态
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            element.classList.add('active');
+            
+            // 筛选案例
+            const cases = document.querySelectorAll('.case-card');
+            cases.forEach(caseCard => {
+                if (filter === 'all' || caseCard.dataset.type === filter) {
+                    caseCard.style.display = 'block';
+                } else {
+                    caseCard.style.display = 'none';
+                }
+            });
+            
+            // 重新初始化分页
+            reinitPagination();
+        }
+        
+        // 页面加载完成后初始化分页
+        window.addEventListener('DOMContentLoaded', function() {
+            initPagination();
+            initScrollAnimation();
+        });
+        
+        // 初始化滚动动画
+        function initScrollAnimation() {
+            // 为所有需要动画的元素添加fade-in类
+            const animatedElements = document.querySelectorAll('.section-header, .stat-card, .chart-card, .case-card, .tip-card, .guide-card, .data-source-bar');
+            animatedElements.forEach(element => {
+                if (!element.classList.contains('fade-in')) {
+                    element.classList.add('fade-in');
+                }
+            });
+            
+            // 初始检查
+            checkScrollAnimation();
+            
+            // 滚动监听
+            window.addEventListener('scroll', checkScrollAnimation);
+        }
+        
+        // 检查滚动动画
+        function checkScrollAnimation() {
+            const fadeElements = document.querySelectorAll('.fade-in');
+            fadeElements.forEach(element => {
+                const elementTop = element.getBoundingClientRect().top;
+                const elementBottom = element.getBoundingClientRect().bottom;
+                const isVisible = elementTop < window.innerHeight - 100 && elementBottom > 0;
+                
+                if (isVisible) {
+                    element.classList.add('visible');
+                }
+            });
+        }
+    </script>
+</body>
+</html>
